@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Portal-Deploy: Node.js, gesicherte Einstellungen und Rückkehr zum alten Release.
+# Portal-Deploy: Node.js, gesicherte Einstellungen, Backend-Abgleich und Rückkehr zum alten Release.
 set -euo pipefail
 
 PROJECT_DIR="${PROJECT_DIR:-/opt/apps/portal}"
@@ -44,12 +44,127 @@ finish() {
   exit "$status"
 }
 
+backend_ssh() {
+  ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new "$BACKEND_SSH" "$@"
+}
+# Spielt fehlende Datenbank-Änderungen und geänderte Backend-Funktionen ein,
+# bevor die neue Portal-Version aktiv wird. Bei Fehlern bleibt die alte aktiv.
+sync_backend() {
+  local mig_dir="$PROJECT_DIR/supabase/manual-migrations" fn_dir="$PROJECT_DIR/supabase/functions"
+  local state="$PROJECT_DIR/.deploy-migrations-applied" known pending name file stage fn_hash remote_hash
+  BACKEND_SSH="${BACKEND_SSH:-$(env_file_value BACKEND_SSH)}"
+  BACKEND_SUPABASE_DIR="${BACKEND_SUPABASE_DIR:-$(env_file_value BACKEND_SUPABASE_DIR)}"
+  BACKEND_SUPABASE_DIR="${BACKEND_SUPABASE_DIR:-/opt/supabase}"
+  known="$backup/known-migrations.txt"
+  { [ ! -f "$state" ] || cat "$state"; } > "$known"
+
+  if [ -z "$BACKEND_SSH" ]; then
+    pending="$(list_pending "$mig_dir" "$known")"
+    if [ -n "$pending" ]; then
+      warn "Neue Datenbank-Änderungen warten, aber der Backend-Zugang ist nicht eingerichtet:"
+      printf '%s\n' "$pending" | sed 's/^/      /' >&2
+      warn "Einmalig ausführen: bash scripts/setup-backend-access.sh root@<Backend-IP>"
+      warn "Bisherige Version bleibt aktiv."
+      exit 1
+    fi
+    warn "Backend-Zugang nicht eingerichtet: Backend-Funktionen werden nicht abgeglichen."
+    warn "Einmalig ausführen: bash scripts/setup-backend-access.sh root@<Backend-IP>"
+    return 0
+  fi
+
+  command -v ssh >/dev/null || { warn "ssh fehlt."; exit 1; }
+  backend_ssh "test -d '$BACKEND_SUPABASE_DIR'" || {
+    warn "Backend $BACKEND_SSH nicht erreichbar oder $BACKEND_SUPABASE_DIR fehlt. Bisherige Version bleibt aktiv."; exit 1;
+  }
+  backend_ssh "cat '$BACKEND_SUPABASE_DIR/.migrations-applied' 2>/dev/null || true" >> "$known"
+  pending="$(list_pending "$mig_dir" "$known")"
+  if [ -n "$pending" ] && [ ! -s "$known" ]; then
+    warn "Der Datenbankstand ist unbekannt (keine Liste eingespielter Änderungen). Nichts wird automatisch eingespielt."
+    exit 1
+  fi
+  fn_hash=""
+  if [ -d "$fn_dir" ]; then
+    fn_hash="$(cd "$fn_dir" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)"
+  fi
+  remote_hash="$(backend_ssh "cat '$BACKEND_SUPABASE_DIR/.portal-functions-version' 2>/dev/null || true")"
+
+  if [ -z "$pending" ] && { [ -z "$fn_hash" ] || [ "$fn_hash" = "$remote_hash" ]; }; then
+    printf '  Backend ist aktuell.\n'
+  else
+    stage="$backup/backend-sync"
+    mkdir -p "$stage/migrations"
+    for name in $pending; do cp "$mig_dir/$name" "$stage/migrations/$name"; done
+    if [ -n "$fn_hash" ] && [ "$fn_hash" != "$remote_hash" ]; then
+      [ -f "$fn_dir/main/index.ts" ] || { warn "supabase/functions/main/index.ts fehlt."; exit 1; }
+      cp -a "$fn_dir" "$stage/functions"
+    fi
+    [ -z "$pending" ] || printf '  Neue Datenbank-Änderungen: %s\n' "$(printf '%s\n' "$pending" | wc -l | tr -d ' ')"
+    [ ! -d "$stage/functions" ] || printf '  Backend-Funktionen werden aktualisiert.\n'
+    tar -C "$stage" -cf - . | backend_ssh "rm -rf '$BACKEND_SUPABASE_DIR/.portal-sync' && mkdir -p '$BACKEND_SUPABASE_DIR/.portal-sync' && tar -C '$BACKEND_SUPABASE_DIR/.portal-sync' -xf -"
+    backend_ssh bash -s -- "$BACKEND_SUPABASE_DIR" "$fn_hash" <<'REMOTE' || { warn "Backend-Abgleich fehlgeschlagen. Bisherige Version bleibt aktiv."; exit 1; }
+set -euo pipefail
+dir="$1"; fn_hash="$2"; stage="$dir/.portal-sync"
+db="${BACKEND_DB_CONTAINER:-supabase-db}"
+state="$dir/.migrations-applied"
+touch "$state"
+if ls "$stage"/migrations/*.sql >/dev/null 2>&1; then
+  mkdir -p "$dir/backups"
+  dump="$dir/backups/pre-deploy-$(date +%Y%m%d-%H%M%S).sql.gz"
+  echo "  Datenbank-Sicherung: $dump"
+  docker exec "$db" pg_dump -U postgres -d postgres </dev/null | gzip > "$dump"
+  for sql in $(ls "$stage"/migrations/*.sql | sort); do
+    name="$(basename "$sql")"
+    echo "  Spiele ein: $name"
+    docker exec -i "$db" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 --single-transaction -q < "$sql"
+    echo "$name" >> "$state"
+  done
+  docker exec "$db" psql -U supabase_admin -d postgres -c "NOTIFY pgrst, 'reload schema';" </dev/null >/dev/null || true
+  docker restart "${BACKEND_REST_CONTAINER:-supabase-rest}" </dev/null >/dev/null || true
+fi
+if [ -d "$stage/functions" ]; then
+  mkdir -p "$dir/volumes/functions"
+  rm -rf "$dir/volumes/functions.previous"
+  cp -a "$dir/volumes/functions" "$dir/volumes/functions.previous"
+  # Überlagern statt ersetzen: nur auf dem Server vorhandene Funktionen bleiben.
+  cp -a "$stage/functions/." "$dir/volumes/functions/"
+  docker restart "${BACKEND_FUNCTIONS_CONTAINER:-supabase-edge-functions}" </dev/null >/dev/null
+  printf '%s\n' "$fn_hash" > "$dir/.portal-functions-version"
+  echo "  Backend-Funktionen aktualisiert."
+fi
+rm -rf "$stage"
+REMOTE
+  fi
+  # Lokale Merkliste mit dem Backend abgleichen.
+  { cat "$known"; printf '%s\n' $pending; } | sed '/^$/d' | LC_ALL=C sort -u > "$state.tmp"
+  mv "$state.tmp" "$state"
+}
+list_pending() {
+  local file name
+  [ -d "$1" ] || return 0
+  for file in "$1"/*.sql; do
+    [ -f "$file" ] || continue
+    name="$(basename "$file")"
+    grep -qxF "$name" "$2" || printf '%s\n' "$name"
+  done
+}
+
 # Die Funktion wird vor dem Git-Update vollständig eingelesen.
 main() {
   cd "$PROJECT_DIR"
   for cmd in node npm git curl systemctl flock; do
     command -v "$cmd" >/dev/null || { warn "$cmd fehlt."; exit 1; }
   done
+  # Immer mit dem neuesten Deploy-Skript arbeiten, auch wenn es sich gerade geändert hat.
+  if [ "${DEPLOY_SELF_UPDATED:-0}" != 1 ]; then
+    git remote set-url origin "$REPO_URL"
+    git fetch origin "$REPO_BRANCH"
+    latest="$(mktemp)"
+    if git show FETCH_HEAD:scripts/deploy.sh > "$latest" 2>/dev/null && [ -s "$latest" ] && ! cmp -s "$latest" "$0"; then
+      printf 'Neueres Deploy-Skript gefunden, starte damit neu.\n'
+      DEPLOY_SELF_UPDATED=1 exec bash "$latest" "$@"
+    fi
+    rm -f "$latest"
+  fi
   exec 9>"$PROJECT_DIR/.deploy.lock"
   flock -n 9 || { warn "Ein anderer Deploy läuft bereits."; exit 1; }
   ENV_FILE="$PROJECT_DIR/.env.server"
@@ -70,13 +185,16 @@ main() {
   git rev-parse HEAD > "$backup/previous-commit.txt"
   printf '%s\n' "$old_release" > "$backup/previous-release.txt"
 
-  log "1/4: Aktuellen Stand herunterladen"
+  log "1/5: Aktuellen Stand herunterladen"
   git remote set-url origin "$REPO_URL"
   git fetch origin "$REPO_BRANCH"
   git reset --hard FETCH_HEAD
   restore_settings
 
-  log "2/4: Neue Version mit Node.js vorbereiten"
+  log "2/5: Backend abgleichen (Datenbank-Änderungen und Funktionen)"
+  sync_backend
+
+  log "3/5: Neue Version mit Node.js vorbereiten"
   export VITE_SUPABASE_URL="$(env_file_value VITE_SUPABASE_URL)"
   export SUPABASE_URL="$(env_file_value SUPABASE_URL)"
   export VITE_SUPABASE_PUBLISHABLE_KEY="$(env_file_value VITE_SUPABASE_PUBLISHABLE_KEY)"
@@ -89,7 +207,7 @@ main() {
   test -f "$PROJECT_DIR/.output/server/index.mjs"
   test -d "$PROJECT_DIR/.output/public"
 
-  log "3/4: Neue Version aktivieren"
+  log "4/5: Neue Version aktivieren"
   release_dir="$RELEASES_DIR/$(date +%Y%m%d-%H%M%S)-$$"
   mkdir -p "$release_dir"
   cp -a "$PROJECT_DIR/.output" "$release_dir/.output"
@@ -106,7 +224,7 @@ main() {
   done
   [ "${healthy:-0}" = 1 ] || { warn "Anmeldeseite antwortet nicht korrekt."; exit 1; }
 
-  log "4/4: Vorhandene Zeitpläne behalten"
+  log "5/5: Vorhandene Zeitpläne behalten"
   if command -v crontab >/dev/null; then
     cron="$(crontab -l 2>/dev/null || true)"
     if ! printf '%s' "$cron" | grep -q 'lead-mailing-cron'; then
@@ -116,8 +234,8 @@ main() {
       REPO_DIR="$PROJECT_DIR" PORTAL_DOMAIN="$PORTAL_DOMAIN" bash "$PROJECT_DIR/scripts/setup-auto-assign-cron.sh" || warn "Zuweisungs-Zeitplan nicht eingerichtet."
     fi
   fi
-  # Datenbank, Landing- und Bot-Server werden hier bewusst nicht verändert.
+  # Landing- und Bot-Server werden hier bewusst nicht verändert.
   printf '\nNEUE VERSION AKTIV: %s\n' "$release_dir"
   printf 'Sicherung: %s\n' "$backup"
 }
-main "$@"
+main "$@"; exit $?

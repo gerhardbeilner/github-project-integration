@@ -90,11 +90,14 @@ export function TenantReadinessDialog({
   open,
   onOpenChange,
   onRefresh,
+  onOpenTenant,
 }: {
   readiness?: TenantReadiness;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onRefresh?: () => void;
+  /** Öffnet das Firmen-Formular direkt am passenden Abschnitt. */
+  onOpenTenant?: (tenantId: string, section: NonNullable<ReadinessCheck["section"]>) => void;
 }) {
   const checks = useMemo(
     () => [...(readiness?.checks ?? [])].sort((a, b) => ORDER[a.severity] - ORDER[b.severity]),
@@ -133,11 +136,20 @@ export function TenantReadinessDialog({
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">{c.detail}</p>
                 </div>
-                {c.href && c.severity !== "ok" && (
+                {c.severity !== "ok" && c.section && onOpenTenant && readiness ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs shrink-0"
+                    onClick={() => { onOpenChange(false); onOpenTenant(readiness.tenant_id, c.section!); }}
+                  >
+                    Öffnen
+                  </Button>
+                ) : c.href && c.severity !== "ok" ? (
                   <Link to={c.href} onClick={() => onOpenChange(false)}>
                     <Button variant="ghost" size="sm" className="text-xs shrink-0">Öffnen</Button>
                   </Link>
-                )}
+                ) : null}
               </div>
             ))}
             {onRefresh && (

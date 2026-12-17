@@ -151,4 +151,14 @@ Das Skript sichert `.env`, `.env.server`, lokale Git-Änderungen und die bisheri
 
 Ein fehlgeschlagener Build schaltet nicht um. Nach der Umschaltung werden `/login` auf Port 3000 und der Dienststatus geprüft; bei Fehlern wird das bisherige Release wieder verknüpft und gestartet. Die Prüfung ersetzt keine echte Anmeldung oder Bewerbung. `PORT`, `SERVICE_NAME`, `PROJECT_DIR`, `ACTIVE_RELEASE_LINK` und `REPO_URL` sind bei abweichender Einrichtung überschreibbar.
 
-Datenbankmigrationen sowie Landing-/Bot-/Backend-Synchronisation sind bewusst nicht Teil dieses Portal-Deploys. Bestehende Zeitpläne bleiben erhalten; fehlende Lead-/Zuweisungs-Zeitpläne werden für `portalmitarbeiter.com` eingerichtet, sofern der Cron-Schlüssel verfügbar ist. Kein automatischer Deploy bei GitHub-Push: den Befehl auf dem Server ausführen.
+Vor dem Umschalten gleicht das Skript das Backend ab: fehlende Dateien aus `supabase/manual-migrations` werden einzeln und transaktional eingespielt (vorher `pg_dump` nach `/opt/supabase/backups/`), geänderte `supabase/functions` werden über die vorhandenen gelegt (vorheriger Stand in `volumes/functions.previous`) und der Funktions-Container neu gestartet. Schlägt etwas fehl, bleibt die bisherige Portal-Version aktiv. Eingespielt gilt, was in `/opt/supabase/.migrations-applied` (Backend) oder `.deploy-migrations-applied` (Portal-Server) steht; ohne eine der beiden Listen wird nichts automatisch eingespielt.
+
+Dafür braucht der Portal-Server einmalig Zugang zum Backend-Server:
+
+```bash
+cd /opt/apps/portal && bash scripts/setup-backend-access.sh root@190.97.165.82
+```
+
+Das legt einen SSH-Schlüssel an, fragt einmal das Backend-Passwort ab und trägt `BACKEND_SSH` in `.env.server` ein. Ohne diesen Zugang stoppt der Deploy, sobald neue Datenbank-Änderungen warten. Das Skript lädt sich bei jedem Lauf selbst in der neuesten Fassung.
+
+Landing- und Bot-Server sind bewusst nicht Teil dieses Portal-Deploys. Bestehende Zeitpläne bleiben erhalten; fehlende Lead-/Zuweisungs-Zeitpläne werden für `portalmitarbeiter.com` eingerichtet, sofern der Cron-Schlüssel verfügbar ist. Kein automatischer Deploy bei GitHub-Push: den Befehl auf dem Server ausführen.

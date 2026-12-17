@@ -17,7 +17,6 @@ import {
   deleteLandingPage,
   checkLandingPageDeletable,
   toggleLandingPublished,
-  uploadLandingSlotImage,
 } from "@/lib/landing-pages.functions";
 import { listPartnerCompanies } from "@/lib/partner-companies.functions";
 import { adminListSchedules } from "@/lib/appointments.functions";
@@ -50,7 +49,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Download, Globe, Loader2, CheckCircle2, Eye, ExternalLink, Save, Archive, ArchiveRestore, Power, Pencil, Plus, Copy, ExternalLink as LinkIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { LANDING_APPLICATIONS_ENDPOINT, landingPortalUrl, withLandingConnectionDefaults } from "@/lib/landing-generator-defaults";
+import { LANDING_APPLICATIONS_ENDPOINT, landingPortalUrl, landingSaveErrorMessage, validateLandingBasics, withLandingConnectionDefaults } from "@/lib/landing-generator-defaults";
+import { useAllTenants } from "@/hooks/use-tenant";
 
 export const Route = createFileRoute("/admin/landing-generator")({
   head: () => ({
@@ -293,6 +293,7 @@ function LandingGeneratorPage() {
   const archiveFn = useServerFn(setPortalArchive);
   const [landingsLoading, setLandingsLoading] = useState(true);
   const listPartnersFn = useServerFn(listPartnerCompanies);
+  const { tenants: tenantOptions } = useAllTenants();
   const [partners, setPartners] = useState<Array<{ id: string; name: string; calendly_url: string; logo_url: string | null }>>([]);
   useEffect(() => {
     listPartnersFn({} as any).then((r: any) => setPartners(r?.rows ?? [])).catch((err) => {
@@ -366,34 +367,6 @@ function LandingGeneratorPage() {
     if (c?.primary || c?.secondary) {
       setBranding((b) => ({ ...b, primary_color: c.primary || b.primary_color, secondary_color: c.secondary || b.secondary_color }));
     }
-  };
-  const setSlot = (key: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-    setSlotValues((v) => ({ ...v, [key]: e.target.value }));
-  const uploadSlotImageFn = useServerFn(uploadLandingSlotImage);
-  const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
-  const onSlotImageFile = (key: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (!f) return;
-    if (f.size > 5 * 1024 * 1024) {
-      toast({ title: "Bild zu groß", description: "Max. 5 MB.", variant: "destructive" });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = async () => {
-      if (typeof reader.result !== "string") return;
-      setUploadingSlot(key);
-      try {
-        const { url } = await uploadSlotImageFn({ data: { data_url: reader.result, slot_key: key } });
-        setSlotValues((v) => ({ ...v, [key]: url }));
-        toast({ title: "Bild hochgeladen", description: "Wird nach dem Speichern live übernommen." });
-      } catch (err) {
-        toast({ title: "Upload fehlgeschlagen", description: err instanceof Error ? err.message : String(err), variant: "destructive" });
-      } finally {
-        setUploadingSlot(null);
-      }
-    };
-    reader.readAsDataURL(f);
   };
 
   const set = (key: keyof Branding) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -655,7 +628,7 @@ document.addEventListener('submit', function(e){
       return;
     }
     if (!branding.tenant_id.trim()) {
-      toast({ title: "Tenant-ID fehlt", description: "Ohne Tenant-ID landet die Bewerbung beim falschen Mandanten. Hol sie aus Admin → Tenants.", variant: "destructive" });
+      toast({ title: "Firma fehlt", description: "Bitte oben die Firma auswählen, damit Bewerbungen richtig zugeordnet werden.", variant: "destructive" });
       return;
     }
 
@@ -693,17 +666,15 @@ document.addEventListener('submit', function(e){
   };
 
   const validateRequired = (): string | null => {
-    if (!branding.firmenname || !branding.email) return "Firmenname und E-Mail sind Pflicht.";
-    if (!branding.landing_domain.trim()) return "Landing-Domain fehlt.";
+    const basic = validateLandingBasics({
+      firmenname: branding.firmenname,
+      email: branding.email,
+      landing_domain: branding.landing_domain,
+      tenant_id: branding.tenant_id,
+    });
+    if (basic) return basic;
     if (branding.flow_type === "fast" && !landingPortalUrl(branding.landing_domain)) return "Aus der Landing-Domain konnte keine Portal-Adresse gebildet werden.";
-    const needsCalendly =
-      branding.booking_mode === "calendly" ||
-      (branding.booking_mode === "quiz" && branding.quiz_end_mode === "register_and_calendly");
-    if (branding.flow_type === "fast" && needsCalendly && !branding.calendly_url.trim()) {
-      return "Bitte den Calendly-Link dieser Firma hinterlegen — oder auf E-Mail / Fragen-Strecke umstellen.";
-    }
-    if (branding.flow_type === "broker" && !branding.calendly_url.trim() && !branding.linked_fasttrack_landing_id.trim()) return "Vermittlung braucht einen Calendly-Link (oder eine Fast-Track-Firma mit Calendly-Link).";
-    if (!branding.tenant_id.trim()) return "Tenant-ID fehlt.";
+    if (branding.flow_type === "broker" && !branding.calendly_url.trim() && !branding.linked_fasttrack_landing_id.trim()) return "Vermittlung braucht eine verknüpfte Fast-Track-Firma.";
     return null;
   };
 
@@ -811,7 +782,7 @@ document.addEventListener('submit', function(e){
       reloadLandings();
 
     } catch (e: any) {
-      toast({ title: "Speichern fehlgeschlagen", description: e?.message ?? String(e), variant: "destructive" });
+      toast({ title: "Speichern fehlgeschlagen", description: landingSaveErrorMessage(e), variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -1162,7 +1133,7 @@ document.addEventListener('submit', function(e){
               <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs space-y-2">
                 <div className="font-semibold text-primary">Nur noch die aktuellen Angaben</div>
                 <p className="text-muted-foreground">
-                  Pflicht sind Firmenname, Kontakt-E-Mail, Landing-Domain und Tenant-ID.
+                  Pflicht sind Firmenname, Kontakt-E-Mail, Landing-Domain und die Firma.
                   Bewerbungen laufen automatisch über das zentrale Portal; die Portal-Adresse wird als <code>portal.&lt;Landing-Domain&gt;</code> gebildet.
                 </p>
                 <p className="text-muted-foreground">
@@ -1236,140 +1207,25 @@ document.addEventListener('submit', function(e){
                   </div>
                 )}
 
-                <Field label="Tenant-ID * (UUID aus Admin → Tenants)">
-                  <Input value={branding.tenant_id} onChange={set("tenant_id")} placeholder="z.B. 6b9c1f2a-4d3e-…" />
-                  <p className="text-[10px] text-muted-foreground mt-1">Pflicht! Ohne Tenant-ID landet die Bewerbung beim falschen Mandanten.</p>
+                <Field label="Firma *">
+                  <select
+                    aria-label="Firma"
+                    className="w-full h-10 rounded-md border border-input bg-background px-2 text-sm"
+                    value={branding.tenant_id}
+                    onChange={(e) => setBranding((b) => ({ ...b, tenant_id: e.target.value }))}
+                  >
+                    <option value="">— Firma auswählen —</option>
+                    {branding.tenant_id && !tenantOptions.some((t) => t.id === branding.tenant_id) && (
+                      <option value={branding.tenant_id}>Unbekannte Firma ({branding.tenant_id})</option>
+                    )}
+                    {tenantOptions.map((t) => (
+                      <option key={t.id} value={t.id}>{t.name}{t.domain ? ` · ${t.domain}` : ""}</option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-muted-foreground mt-1">Bewerbungen dieser Seite landen bei der gewählten Firma.</p>
                 </Field>
 
               </div>
-              {/* KI-Bewerbungsgespräch — nur Fast-Track + Klassisch. Bei Vermittlung erbt der Lead die Einstellung der verknüpften Fast-Track-Landing. */}
-              {branding.flow_type === "broker" ? (
-                <div className="rounded-lg border border-dashed border-border bg-muted/20 p-3 text-[11px] text-muted-foreground">
-                  🤖 <span className="font-semibold">KI-Bewerbungsgespräch:</span> Wird von der verknüpften Fast-Track-Landing gesteuert (Vermittlungen leiten nur weiter und buchen Calendly — das Interview findet beim Fast-Track-Partner statt).
-                </div>
-              ) : (
-              <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
-                <div>
-                  <Label className="text-xs font-semibold">🤖 KI-Bewerbungsgespräch</Label>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Nach dem Absenden der Bewerbung führt die KI das Erstgespräch. Du wählst pro Landing, ob schriftlich oder per Sprache. Verlauf, KI-Zusammenfassung und Empfehlung erscheinen im Admin unter der Bewerbung.
-                  </p>
-                </div>
-                <div className="grid sm:grid-cols-3 gap-2">
-                  {([
-                    { id: "chat", title: "💬 KI-Chat", desc: "Schriftlich. Niedrige Hürde, hohe Abschlussrate, günstig (~0,05 € / Gespräch)." },
-                    { id: "voice", title: "🎙️ KI-Telefon", desc: "Wie ein echtes Telefonat (ElevenLabs). Wow-Effekt, qualifiziert besser, braucht Mikro & ruhige Umgebung." },
-                    { id: "both", title: "🔀 Beides", desc: "Bewerber wählt selbst. Gut zum A/B-Testen." },
-                  ] as const).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setBranding((b) => ({ ...b, interview_mode: opt.id }))}
-                      className={cn(
-                        "text-left rounded-md border-2 p-3 transition-all text-xs",
-                        branding.interview_mode === opt.id
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-primary/40",
-                      )}
-                    >
-                      <div className="font-semibold mb-1">{opt.title}</div>
-                      <p className="text-muted-foreground text-[11px]">{opt.desc}</p>
-                    </button>
-                  ))}
-                </div>
-
-                {(branding.interview_mode === "voice" || branding.interview_mode === "both") && (
-                  <Field label="Stimme (ElevenLabs)">
-                    <select
-                      className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm"
-                      value={branding.interview_voice_id}
-                      onChange={(e) => setBranding((b) => ({ ...b, interview_voice_id: e.target.value }))}
-                    >
-                      <option value="XrExE9yKIg1WjnnlVkGX">Matilda — weiblich, warm (deutsch)</option>
-                      <option value="IKne3meq5aSn9XLyUdCD">Charlie — männlich, freundlich</option>
-                      <option value="JBFqnCBsd6RMkjVDRZzb">George — männlich, seriös</option>
-                      <option value="FGY2WhTYpPnrIDTdsKH5">Laura — weiblich, professionell</option>
-                      <option value="EXAVITQu4vr4xnSDxMaL">Sarah — weiblich, ruhig</option>
-                    </select>
-                  </Field>
-                )}
-
-                <div className="grid sm:grid-cols-[120px_1fr] gap-3 items-start pt-2 border-t border-border/50">
-                  <div className="space-y-2">
-                    <Label className="text-xs">Profilbild</Label>
-                    <label className="block cursor-pointer">
-                      <div
-                        className="w-[120px] h-[120px] rounded-full border-2 border-dashed border-border bg-muted/40 overflow-hidden flex items-center justify-center text-xs text-muted-foreground hover:border-primary/50 transition"
-                        style={
-                          (branding.recruiter_avatar_data_url || branding.recruiter_avatar_url)
-                            ? { backgroundImage: `url(${branding.recruiter_avatar_data_url || branding.recruiter_avatar_url})`, backgroundSize: "cover", backgroundPosition: "center" }
-                            : undefined
-                        }
-                      >
-                        {!branding.recruiter_avatar_data_url && !branding.recruiter_avatar_url && <span>+ Upload</span>}
-                      </div>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          if (f.size > 5_000_000) { toast({ title: "Bild zu groß (max 5 MB)", variant: "destructive" }); return; }
-                          const reader = new FileReader();
-                          reader.onload = () => setBranding((b) => ({ ...b, recruiter_avatar_data_url: String(reader.result || "") }));
-                          reader.readAsDataURL(f);
-                        }}
-                      />
-                    </label>
-                    {(branding.recruiter_avatar_url || branding.recruiter_avatar_data_url) && (
-                      <button
-                        type="button"
-                        className="text-[10px] text-destructive hover:underline"
-                        onClick={() => setBranding((b) => ({ ...b, recruiter_avatar_url: "", recruiter_avatar_data_url: "" }))}
-                      >
-                        Entfernen
-                      </button>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <Field label="Name der Recruiter:in">
-                      <Input
-                        value={branding.recruiter_name}
-                        onChange={(e) => setBranding((b) => ({ ...b, recruiter_name: e.target.value }))}
-                        placeholder="z. B. Martin Schneider"
-                      />
-                    </Field>
-                    <p className="text-[11px] text-muted-foreground">
-                      Dieser Name + Bild wird Bewerbern im Gespräch angezeigt. Quadratisches Bild empfohlen (min. 256×256, max. 5 MB).
-                    </p>
-                  </div>
-                </div>
-
-                <details className="rounded-md border border-dashed border-muted-foreground/30 bg-muted/30 p-3">
-                  <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
-                    Erweitert: Eigener System-Prompt (optional)
-                  </summary>
-                  <div className="mt-3 space-y-2">
-                    <p className="text-[11px] text-muted-foreground">
-                      ⚠️ <strong>Sobald hier Text steht, wird der globale Default aus den bisherigen KI-Einstellungen für diese Landing komplett ignoriert.</strong> Leer lassen = globaler Default greift.
-                    </p>
-                    <Textarea
-                      rows={6}
-                      placeholder="Leer = globaler Default aus AI-Settings (empfohlen). Nur ausfüllen, wenn diese Landing einen abweichenden Fragenkatalog/Ton braucht."
-                      value={branding.interview_system_prompt}
-                      onChange={set("interview_system_prompt")}
-                    />
-                    {branding.interview_system_prompt?.trim() && (
-                      <p className="text-[11px] text-amber-600 dark:text-amber-500">
-                        Aktiv: Diese Landing nutzt den eigenen Prompt, nicht den AI-Settings-Default.
-                      </p>
-                    )}
-                  </div>
-                </details>
-
-              </div>
-              )}
 
 
 
@@ -1436,151 +1292,11 @@ document.addEventListener('submit', function(e){
                 </div>
               )}
 
-              {/* Terminbuchung — jede Seite bucht mit ihrem eigenen Calendly-Link,
-                  damit Bewerbung und Gespräch zur selben Marke gehören. */}
-              {false ? (
-                <div />
-              ) : (
-              <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
-                <Label className="text-xs font-semibold">📅 Terminbuchung</Label>
-                <p className="text-[10px] text-muted-foreground">
-                  Terminbuchung läuft <strong>immer über Calendly</strong> — kein internes Buchungssystem, keine Verfügbarkeiten, kein Fallback.
-                </p>
-                {true && (
-                  <>
-                    <Field label="Calendly-Buchungslink">
-                      <Input
-                        value={branding.calendly_url}
-                        onChange={set("calendly_url")}
-                        placeholder="https://calendly.com/sabine-schneider/bewerbung"
-                      />
-                    </Field>
-                    <Field label="Firmenname auf Erfolgsblock">
-                      <Input
-                        value={branding.intermediate_company_name}
-                        onChange={set("intermediate_company_name")}
-                        placeholder={branding.firmenname || "z.B. Equal Experts Germany GmbH"}
-                      />
-                    </Field>
-                  </>
-                )}
-
-                {false && (
-                  <>
-                    <Field label="Buchungsfenster (Tage im Voraus)">
-                      <Input
-                        type="number"
-                        min={1}
-                        max={180}
-                        value={branding.booking_window_days}
-                        onChange={(e) => setBranding((b) => ({ ...b, booking_window_days: Number(e.target.value) || 30 }))}
-                      />
-                      <p className="text-[10px] text-muted-foreground mt-1">Default 30 Tage.</p>
-                    </Field>
-                    <Field label="Event-Beschreibung (im Slot-Picker angezeigt)">
-                      <textarea
-                        className="w-full min-h-[140px] px-3 py-2 rounded border border-input bg-background text-sm"
-                        value={branding.event_description}
-                        onChange={(e) => setBranding((b) => ({ ...b, event_description: e.target.value }))}
-                        placeholder={"Für das Bewerbungsgespräch zu Ihrem neuen Minijob.\n\nDas Bewerbungsgespräch findet unter folgendem Link statt, bitte stellen Sie sicher, dass Sie 5 Minuten vorher anwesend sind.\n\nhttps://portal…/bewerbung"}
-                      />
-                      <p className="text-[10px] text-muted-foreground mt-1">
-                        Wird nur im Slot-Picker angezeigt (nicht in der Bestätigungsmail). HR-Foto und Partner-Logo kommen automatisch aus dem Branding oben.
-                      </p>
-                    </Field>
-                  </>
-                )}
-              </div>
-              )}
 
 
             </CardContent>
           </Card>
 
-          {/* Step 2c: SEO / Browser-Tab */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm">2c. SEO & Browser-Tab</CardTitle>
-              <CardDescription>
-                Browser-Tab-Titel, Google-Beschreibung und Social-Sharing-Vorschau (WhatsApp, LinkedIn, Facebook). Leer lassen = Auto-Werte aus Firmenname.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Field label="Seitentitel (Browser-Tab, max. 60 Zeichen)">
-                <Input
-                  value={branding.seo_title}
-                  onChange={set("seo_title")}
-                  placeholder={branding.firmenname ? `${branding.firmenname} — Beratung & Karriere` : "z.B. Mustermann GmbH — Beratung"}
-                  maxLength={160}
-                />
-                <p className="text-[10px] text-muted-foreground mt-1">{branding.seo_title.length}/60 empfohlen · erscheint im Browser-Tab und bei Google</p>
-              </Field>
-              <Field label="Meta-Beschreibung (Google-Suchergebnis, max. 160 Zeichen)">
-                <Textarea
-                  rows={2}
-                  value={branding.seo_description}
-                  onChange={set("seo_description")}
-                  placeholder="1–2 Sätze, die Besucher zum Klicken bewegen. Wird in Google angezeigt."
-                  maxLength={320}
-                />
-                <p className="text-[10px] text-muted-foreground mt-1">{branding.seo_description.length}/160 empfohlen</p>
-              </Field>
-              <Field label="OG-Bild URL (optional, Vorschaubild für WhatsApp/LinkedIn/Facebook)">
-                <Input
-                  value={branding.seo_image}
-                  onChange={set("seo_image")}
-                  placeholder="https://kunde-x.de/og-image.jpg (1200×630 px)"
-                />
-                <p className="text-[10px] text-muted-foreground mt-1">Leer = kein Vorschaubild. Empfohlen 1200×630 px.</p>
-              </Field>
-            </CardContent>
-          </Card>
-
-          {/* Step 2b: Theme-spezifische Inhalte (Slots) */}
-          {currentSlots.length > 0 && (
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm">2b. Theme-Inhalte ({currentTheme?.name})</CardTitle>
-                <CardDescription>Texte, Bilder und Farben dieses Themes individuell anpassen.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {currentSlots.map((slot) => (
-                  <Field key={slot.key} label={slot.label}>
-                    {slot.type === "longtext" || slot.type === "textarea" ? (
-                      <Textarea rows={3} value={slotsForOutput[slot.key] ?? slot.default} onChange={setSlot(slot.key)} className="font-mono text-xs" />
-
-                    ) : slot.type === "color" ? (
-                      <div className="flex gap-2">
-                        <Input type="color" value={slotsForOutput[slot.key] ?? slot.default} onChange={setSlot(slot.key)} className="w-16 p-1 h-10" />
-                        <Input value={slotsForOutput[slot.key] ?? slot.default} onChange={setSlot(slot.key)} />
-                      </div>
-                    ) : slot.type === "image" ? (
-                      <div className="space-y-2">
-                        <div className="flex gap-2">
-                          <Input value={slotsForOutput[slot.key] ?? slot.default} onChange={setSlot(slot.key)} placeholder="https://… oder assets/foo.jpg" />
-                          <Button type="button" variant="outline" size="sm" className="h-10 shrink-0" disabled={uploadingSlot === slot.key} asChild>
-                            <label className="cursor-pointer">
-                              {uploadingSlot === slot.key ? <Loader2 className="h-4 w-4 animate-spin" /> : "Bild hochladen"}
-                              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" onChange={onSlotImageFile(slot.key)} />
-                            </label>
-                          </Button>
-                        </div>
-                        {(slotsForOutput[slot.key] ?? slot.default) !== slot.default && (
-                          <button type="button" className="text-xs text-muted-foreground underline" onClick={() => setSlotValues((v) => ({ ...v, [slot.key]: slot.default }))}>
-                            Standardbild wiederherstellen
-                          </button>
-                        )}
-                      </div>
-                    ) : slot.type === "link" ? (
-                      <Input value={slotsForOutput[slot.key] ?? slot.default} onChange={setSlot(slot.key)} placeholder="https://…, /kontakt, #bewerbung-form, mailto:…" />
-                    ) : (
-                      <Input value={slotsForOutput[slot.key] ?? slot.default} onChange={setSlot(slot.key)} />
-                    )}
-                  </Field>
-                ))}
-              </CardContent>
-            </Card>
-          )}
 
 
           {/* Step 3: Deploy */}

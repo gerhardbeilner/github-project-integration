@@ -41,7 +41,14 @@ import { SignatureGenerator } from "@/components/SignatureGenerator";
 import { TenantReadinessBadge, TenantReadinessDialog, useTenantReadiness } from "@/components/admin/TenantReadinessPanel";
 
 
-function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void }) {
+type TenantFormSection = "company" | "leader";
+
+function TenantForm({ tenant, onSaved, focusSection }: { tenant?: Tenant; onSaved: () => void; focusSection?: TenantFormSection | null }) {
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!focusSection) return;
+    formRef.current?.querySelector(`[data-tenant-section="${focusSection}"]`)?.scrollIntoView({ block: "start" });
+  }, [focusSection]);
   // (SmtpHealthRow siehe unten – Health-Status je Tenant)
   const [privacyText, setPrivacyText] = useState(tenant?.privacy_html ?? "");
   const [imprintText, setImprintText] = useState(tenant?.imprint_text ?? "");
@@ -196,7 +203,7 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 max-h-[70vh] overflow-y-auto pr-1">
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-5 max-h-[70vh] overflow-y-auto pr-1">
       <div className="space-y-3">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Domain & Branding</p>
         <div className="grid grid-cols-2 gap-3">
@@ -246,7 +253,7 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
 
       </div>
 
-      <div className="space-y-3 border-t border-border pt-4">
+      <div data-tenant-section="company" className="space-y-3 border-t border-border pt-4">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Unternehmensdaten (für Verträge)</p>
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -367,7 +374,7 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
         <Textarea id="imprint-text" rows={6} value={imprintText} onChange={(e) => setImprintText(e.target.value)} placeholder="Leer lassen für das Impressum aus den Firmendaten." />
         <p className="text-xs text-muted-foreground">Bitte Rechtstexte und Firmendaten vor Verwendung prüfen lassen. Eigene Texte werden als Klartext gespeichert.</p>
       </div>
-      <div className="space-y-3 border-t border-border pt-4">
+      <div data-tenant-section="leader" className="space-y-3 border-t border-border pt-4">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Teamleiter-Profil</p>
         <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/50 border border-border">
           <div className="relative">
@@ -470,6 +477,7 @@ function AdminTenantsPage() {
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [editTenant, setEditTenant] = useState<Tenant | undefined>();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [focusSection, setFocusSection] = useState<TenantFormSection | null>(null);
   const { toast } = useToast();
   const setDnsFn = useServerFn(setLandingDnsRecord);
   const { data: readiness, loading: readinessLoading, reload: reloadReadiness } = useTenantReadiness();
@@ -541,7 +549,7 @@ function AdminTenantsPage() {
           <h1 className="text-lg font-heading font-bold text-foreground">Firmen & Domains</h1>
           <p className="text-xs text-muted-foreground">{tenants.length} Firmen · Absender, Firmendaten und Startauftrag</p>
         </div>
-        <Dialog open={dialogOpen} onOpenChange={(v) => { setDialogOpen(v); if (!v) setEditTenant(undefined); }}>
+        <Dialog open={dialogOpen} onOpenChange={(v) => { setDialogOpen(v); if (!v) { setEditTenant(undefined); setFocusSection(null); } }}>
           <DialogTrigger asChild>
             <Button size="sm" className="gap-1"><Plus className="h-3.5 w-3.5" /> Domain hinzufügen</Button>
           </DialogTrigger>
@@ -549,7 +557,7 @@ function AdminTenantsPage() {
             <DialogHeader>
               <DialogTitle>{editTenant ? "Domain bearbeiten" : "Neue Domain"}</DialogTitle>
             </DialogHeader>
-            <TenantForm tenant={editTenant} onSaved={() => { setDialogOpen(false); setEditTenant(undefined); reload(); }} />
+            <TenantForm key={editTenant?.id ?? "new"} tenant={editTenant} focusSection={focusSection} onSaved={() => { setDialogOpen(false); setEditTenant(undefined); setFocusSection(null); reload(); reloadReadiness(); }} />
           </DialogContent>
         </Dialog>
       </div>
@@ -625,6 +633,13 @@ function AdminTenantsPage() {
         open={!!readinessTenantId}
         onOpenChange={(v) => { if (!v) setReadinessTenantId(null); }}
         onRefresh={reloadReadiness}
+        onOpenTenant={(tenantId, section) => {
+          const target = tenants.find((t) => t.id === tenantId);
+          if (!target) return;
+          setEditTenant(target);
+          setFocusSection(section);
+          setDialogOpen(true);
+        }}
       />
 
 

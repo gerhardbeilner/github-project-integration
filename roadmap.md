@@ -66,4 +66,12 @@
 
 ## Einfacher Portal-Deploy
 - [x] deploy.sh auf Node.js, .current, gesicherte Einstellungen und Rückkehr bei Startfehler umstellen; alte Server-Syncs entfernen
-- [ ] Neues Deploy-Skript einmal auf dem Portal-Server laden und ausführen (wartet auf Jenni)
+- [x] Neues Deploy-Skript einmal auf dem Portal-Server laden und ausführen
+- [x] Deploy gleicht das Backend automatisch ab (Datenbank-Änderungen, Funktionen) und aktualisiert sich selbst
+- [ ] Backend-Zugang einmalig auf dem Portal-Server einrichten: `bash scripts/setup-backend-access.sh root@190.97.165.82` (wartet auf Jenni)
+
+## Checkliste und Generator
+- [x] Go-Live-Checkliste: Landingpage öffnet den Generator, Firmendaten/Ansprechpartner öffnen das Firmen-Formular am passenden Abschnitt
+- [x] Generator: Firma per Auswahl, verständliche Speicher-Hinweise, KI-Gespräch/Terminbuchung/SEO/Theme-Inhalte ausgeblendet
+- [ ] Im angemeldeten Portal ansehen (wartet auf Deploy; Vorschau ohne Admin-Anmeldung nicht prüfbar)
+- [ ] Checkliste „Logo“ und „Kernvorlagen“: dafür gibt es noch kein Eingabefeld (wartet auf Jennis Entscheidung: Feld bauen oder Punkt entfernen)

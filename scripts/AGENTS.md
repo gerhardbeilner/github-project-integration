@@ -1,0 +1,2 @@
+# scripts
+- scripts/deploy.sh syncs the backend before switching releases: pending supabase/manual-migrations and changed supabase/functions go over SSH (BACKEND_SSH), tracked in the backend's .migrations-applied plus the portal's .deploy-migrations-applied; any failure or unknown state aborts with the old release active. Why: new portal code must never run against a backend that lacks its changes, and nothing may be applied twice.

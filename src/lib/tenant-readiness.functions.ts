@@ -28,6 +28,8 @@ export type ReadinessCheck = {
   severity: ReadinessSeverity;
   /** Ziel im Admin, wo der Punkt behoben wird. */
   href?: string;
+  /** Abschnitt im Firmen-Formular, der den Punkt behebt. */
+  section?: "company" | "leader";
 };
 
 export type TenantReadiness = {
@@ -102,47 +104,45 @@ export const getTenantReadiness = createServerFn({ method: "POST" })
       const published = myLandings.filter((l: any) => l.is_published);
       checks.push(
         published.length
-          ? ok({ key: "landing", group: "Auftritt", label: "Landingpage veröffentlicht", detail: `${published.length} veröffentlicht (${published.map((l: any) => l.domain || l.slug).join(", ")})`, href: "/admin/infrastructure" })
+          ? ok({ key: "landing", group: "Auftritt", label: "Landingpage veröffentlicht", detail: `${published.length} veröffentlicht (${published.map((l: any) => l.domain || l.slug).join(", ")})`, href: "/admin/landing-generator" })
           : {
               key: "landing",
               group: "Auftritt",
               label: "Landingpage veröffentlicht",
               detail: myLandings.length ? "Seite(n) vorhanden, aber keine davon ist veröffentlicht." : "Für diese Domain existiert keine Landingpage.",
               severity: "block",
-              href: "/admin/infrastructure",
+              href: "/admin/landing-generator",
             },
       );
       checks.push(
         t.logo_url && t.primary_color
-          ? ok({ key: "branding", group: "Auftritt", label: "Logo & Farbe gesetzt", detail: "Branding vollständig.", href: "/admin/tenants" })
+          ? ok({ key: "branding", group: "Auftritt", label: "Logo & Farbe gesetzt", detail: "Branding vollständig." })
           : {
               key: "branding",
               group: "Auftritt",
               label: "Logo & Farbe gesetzt",
               detail: !t.logo_url ? "Kein Logo hinterlegt — Mails und Portal wirken unfertig." : "Keine Primärfarbe gesetzt.",
               severity: "warn",
-              href: "/admin/tenants",
             },
       );
       // ---------- Mails ----------
       const missingMails = CORE_MAIL_FIELDS.filter(([field]) => !t[field]).map(([, label]) => label);
       checks.push(
         missingMails.length === 0
-          ? ok({ key: "mail_templates", group: "Mails", label: "Alle Kernvorlagen befüllt", detail: `${CORE_MAIL_FIELDS.length} Vorlagen vorhanden.`, href: "/admin/tenants" })
+          ? ok({ key: "mail_templates", group: "Mails", label: "Alle Kernvorlagen befüllt", detail: `${CORE_MAIL_FIELDS.length} Vorlagen vorhanden.` })
           : {
               key: "mail_templates",
               group: "Mails",
               label: "Alle Kernvorlagen befüllt",
               detail: `Fehlt: ${missingMails.join(", ")} — hier greift der Standardtext ohne eigenes Branding.`,
               severity: "warn",
-              href: "/admin/tenants",
             },
       );
 
       // ---------- Onboarding ----------
       checks.push(
         t.team_leader_name && t.team_leader_name !== "Teamleiter"
-          ? ok({ key: "leader", group: "Onboarding", label: "Ansprechpartner gesetzt", detail: t.team_leader_name, href: "/admin/tenants" })
+          ? ok({ key: "leader", group: "Onboarding", label: "Ansprechpartner gesetzt", detail: t.team_leader_name, href: "/admin/tenants", section: "leader" })
           : {
               key: "leader",
               group: "Onboarding",
@@ -150,6 +150,7 @@ export const getTenantReadiness = createServerFn({ method: "POST" })
               detail: "Es steht noch der Platzhalter „Teamleiter“ — Bewerber sehen keinen echten Namen.",
               severity: "warn",
               href: "/admin/tenants",
+              section: "leader",
             },
       );
       const missingCompany = [
@@ -160,7 +161,7 @@ export const getTenantReadiness = createServerFn({ method: "POST" })
       ].filter(Boolean) as string[];
       checks.push(
         missingCompany.length === 0
-          ? ok({ key: "company_data", group: "Onboarding", label: "Firmendaten für Vertrag", detail: "Adresse, Ort, Geschäftsführer und Unterschrift hinterlegt.", href: "/admin/tenants" })
+          ? ok({ key: "company_data", group: "Onboarding", label: "Firmendaten für Vertrag", detail: "Adresse, Ort, Geschäftsführer und Unterschrift hinterlegt.", href: "/admin/tenants", section: "company" })
           : {
               key: "company_data",
               group: "Onboarding",
@@ -168,6 +169,7 @@ export const getTenantReadiness = createServerFn({ method: "POST" })
               detail: `Fehlt: ${missingCompany.join(", ")} — der erzeugte Vertrag ist unvollständig.`,
               severity: "block",
               href: "/admin/tenants",
+              section: "company",
             },
       );
 
