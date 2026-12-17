@@ -50,5 +50,8 @@
 - [x] Theme-Tests (14 Tests) und Fehlerprüfung der Bereinigung abschließen
 
 ## Neues Theme und Deploy-Quelle
-- [ ] premium-digital-experience als Firmenwebsite einbinden und prüfen (wartet auf ZIP oder erreichbare Quelle; GitHub-Link liefert 404)
-- [ ] Dauerhafte Deploy-Quelle auf das aktuelle Projekt umstellen (ausdrücklich im nächsten Schritt; neuer Link noch festzulegen)
+- [x] premium-digital-experience als site-27 übernehmen und Theme-/Portalformular-Tests sowie Desktop-/Handyprüfung bestehen
+- [x] Dauerhafte Deploy-Quelle in Skripten und Anleitungen auf github-project-integration umstellen und prüfen
+
+- [ ] Neue Deploy-Quelle auf dem eigenen Server aktivieren und Zugriff prüfen (wartet auf Server-Ausführung und GitHub-Lesezugriff; URL ohne Anmeldung liefert 404)
+- [ ] Lovable-Git-Verbindung zur neuen Quelle bestätigen (wartet auf Prüfung in Project settings → Git; aus dem Chat nicht umstellbar)

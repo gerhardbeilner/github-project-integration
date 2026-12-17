@@ -20,9 +20,9 @@ const BUILTIN = new Set([
 ]);
 
 describe("Premium-Theme-Standard", () => {
-  it("nur die neue Firmenwebseite ist registriert", () => {
-    expect(external).toEqual(["site-26"]);
-    expect(THEMES.map((t) => t.id)).toEqual(["site-26"]);
+  it("nur die aktuellen Firmenwebseiten sind registriert", () => {
+    expect(external.sort()).toEqual(["site-26", "site-27"]);
+    expect(THEMES.map((t) => t.id)).toEqual(["site-26", "site-27"]);
     expect(Object.keys(THEME_ASSETS)).toEqual(["site-26"]);
     for (let n = 1; n < 26; n++) expect(getTheme(`site-${n}`)).toBeUndefined();
     expect(existsSync(join(__dirname, "..", "assets", "landing-themes"))).toBe(false);

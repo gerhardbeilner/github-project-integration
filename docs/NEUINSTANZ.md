@@ -29,7 +29,7 @@ Die bisherige Instanz wird nicht berührt.
 2. Alle Server: Ubuntu/Debian oder AlmaLinux/Rocky, Zugang als root per SSH.
 3. Auf jedem Server das Projekt holen:
    ```bash
-   git clone https://github.com/gerhardbeilner/project-integration.git /opt/apps/portal
+   git clone https://github.com/gerhardbeilner/github-project-integration.git /opt/apps/portal
    ```
 
 ## Teil A — Backend (190.97.165.82)
@@ -129,3 +129,28 @@ Server Zugang zum Backup-Server.
 ## Alles auf einem Server
 
 Weiterhin möglich mit `ROLE=all` (Backend + Portal + WebID, zusätzlich `WEBID_DOMAIN=…`).
+
+## Bestehenden Portal-Server auf die neue Git-Quelle umstellen
+
+Die neue Quelle ist `https://github.com/gerhardbeilner/github-project-integration.git`, Branch `main`.
+Lovables Git-Verbindung muss dieses Repository mit dem aktuellen Projektstand versorgen; die Server-Skripte ändern die Lovable-Verbindung nicht. Das Repository liefert ohne Anmeldung aktuell 404. Bei einem privaten Repository zuerst Lesezugriff für den Server prüfen (vorhandener Zugang oder `scripts/set-git-token.sh`). Kein Token in Chat oder Git-URL eintragen.
+
+Vor dem ersten Wechsel vorhandene lokale Änderungen und Server-Konfiguration sichern. Danach auf dem Portal-Server:
+
+```bash
+cd /opt/apps/portal
+git status --short
+git ls-remote https://github.com/gerhardbeilner/github-project-integration.git refs/heads/main
+```
+
+Nur wenn die Quelle lesbar ist, der aktuelle Projektstand dort liegt und lokale Änderungen gesichert sind:
+
+```bash
+cd /opt/apps/portal
+git remote set-url origin https://github.com/gerhardbeilner/github-project-integration.git
+git fetch origin main
+git reset --hard origin/main
+REPO_URL=https://github.com/gerhardbeilner/github-project-integration.git bash scripts/deploy.sh
+```
+
+`deploy.sh` holt bei jedem Aufruf den neuesten Stand von `main`. Es startet nicht automatisch bei einem GitHub-Push. Das Skript kann vorhandene Migrationen anwenden und Server synchronisieren; den ersten Aufruf daher als tatsächlichen Server-Deploy behandeln. Ein bisher gesetztes `REPO_URL` muss ebenfalls auf die neue Quelle zeigen, sonst übersteuert es den Standard.

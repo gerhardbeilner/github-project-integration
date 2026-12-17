@@ -9,7 +9,7 @@ live ausgeliefert. Referenz-Implementierung: `src/landing-themes/site-26/`.
 ## 1. Ordnerstruktur
 
 ```text
-src/landing-themes/site-27/          ← nächste freie Nummer
+src/landing-themes/site-28/          ← nächste freie Nummer
 ├── meta.json                        Pflicht
 ├── template.html                    Pflicht
 ├── style.css                        Pflicht
@@ -233,4 +233,11 @@ Regeln:
    oder Admin → Infrastruktur → „Themes neu laden“.
 6. Live-Seite prüfen: Startseite, Unterseiten, `/assets/…`-Bilder und Schrift, Bewerbungsbutton öffnet Formular.
 
-Die früheren Baukasten-Vorlagen (`site-1` … `site-25`, `theme-*`) wurden entfernt; es gibt nur noch individuell gebaute Firmenwebseiten.
+Die früheren Baukasten-Vorlagen (`site-1` … `site-25`, `theme-*`) wurden entfernt; es gibt nur noch individuell gebaute Firmenwebseiten (site-26 und site-27).
+
+## Aktuelle Firmenwebsites
+
+- `site-26`: it 4 tax GmbH (bestehende Website).
+- `site-27`: Die IT Jobs / IT-4-red. GmbH, übernommen aus `premium-digital-experience` (Startseite, Karriere, Bewerbung, Original-Impressum). Die Bewerbung öffnet das bestehende Portalformular; die separate Speicherung und PDF-Annahme der Quellwebsite werden nicht übernommen. Datenschutz verwendet die bestehende, firmenbezogene Portalseite.
+
+Die statische Übernahme erhält Inhalte und Gestaltung; auf kontinuierliche Bewegung und React-spezifische Drag-/Scroll-Effekte wird verzichtet. Firmenkontakt und Original-Impressum bleiben bearbeitbar.
