@@ -53,5 +53,6 @@
 - [x] premium-digital-experience als site-27 übernehmen und Theme-/Portalformular-Tests sowie Desktop-/Handyprüfung bestehen
 - [x] Dauerhafte Deploy-Quelle in Skripten und Anleitungen auf github-project-integration umstellen und prüfen
 
-- [ ] Neue Deploy-Quelle auf dem eigenen Server aktivieren und Zugriff prüfen (wartet auf Server-Ausführung und GitHub-Lesezugriff; URL ohne Anmeldung liefert 404)
+- [x] Neue Deploy-Quelle auf dem Portal-Server „zweiteinstanz“ aktiviert (Stand 487024b läuft seit 17.12.)
+- [ ] Ausstehende Datenbank-Änderungen (manual-migrations) für den neuen Stand prüfen und gesondert freigeben (wartet auf Jennis Prüf-Ausgabe)
 - [ ] Lovable-Git-Verbindung zur neuen Quelle bestätigen (wartet auf Prüfung in Project settings → Git; aus dem Chat nicht umstellbar)
