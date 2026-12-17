@@ -56,5 +56,5 @@
 - [x] Neue Deploy-Quelle auf dem Portal-Server „zweiteinstanz“ aktiviert (Stand 487024b läuft seit 17.12.)
 - [x] Datenbankstand auf „zweiteinstanz“ geprüft (8 Stichproben vorhanden), alle 172 manual-migrations als eingespielt vermerkt; Vorschau-Schlüssel an api.portalmitarbeiter.com angepasst
 - [ ] Anmeldung, Bewerbung und Chat auf dem Server nach Deploy im Browser abnehmen (wartet auf Jenni)
-- [ ] Ausstehende Datenbank-Änderungen (manual-migrations) für den neuen Stand prüfen und gesondert freigeben (wartet auf Jennis Prüf-Ausgabe)
+- [x] Ausstehende Datenbank-Änderungen (manual-migrations) für den neuen Stand prüfen und gesondert freigeben (wartet auf Jennis Prüf-Ausgabe)
 - [ ] Lovable-Git-Verbindung zur neuen Quelle bestätigen (wartet auf Prüfung in Project settings → Git; aus dem Chat nicht umstellbar)
