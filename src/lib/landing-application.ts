@@ -41,3 +41,8 @@ export function publicPortalAccess(
   if (!access) return null;
   return { ...access, direct_login_url: buildDirectLoginUrl(access.login_url, tokenHash) };
 }
+
+/** Bewerbungen brauchen eine Handynummer, weil die Zugangsdaten per SMS verschickt werden. */
+export function hasUsablePhone(phone: string | null | undefined): boolean {
+  return (phone ?? "").replace(/\D/g, "").length >= 7;
+}

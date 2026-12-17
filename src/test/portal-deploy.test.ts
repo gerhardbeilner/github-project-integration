@@ -30,6 +30,8 @@ function runDeploy(failure = "", options: DeployOptions = {}) {
   writeFileSync(join(project, ".env"), settings);
   writeFileSync(join(project, ".env.server"), settings);
   mkdirSync(join(project, "supabase", "manual-migrations"), { recursive: true });
+  mkdirSync(join(project, "src", "landing-themes", "site-1"), { recursive: true });
+  writeFileSync(join(project, "src", "landing-themes", "site-1", "template.html"), "<p>neu</p>\n");
   mkdirSync(join(project, "supabase", "functions", "main"), { recursive: true });
   writeFileSync(join(project, "supabase", "functions", "main", "index.ts"), "// neu\n");
   for (const name of options.migrations ?? []) {
@@ -144,12 +146,19 @@ describe("Einfacher Portal-Deploy", () => {
     expect(result.serverOnlyFunctionKept).toBe(true);
     expect(result.log).toContain("docker restart supabase-edge-functions");
     expect(result.env).toBe(result.settings);
+    expect(result.log.indexOf("themes_resync_requested_at")).toBeGreaterThan(result.log.indexOf("systemctl restart"));
+  });
+  it("meldet geänderte Websites ohne Backend-Zugang nicht und bricht dabei nicht ab", () => {
+    const result = runDeploy();
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain("Websites geändert");
   });
   it("lässt ein aktuelles Backend unberührt", () => {
     const result = runDeploy("", { backend: true, migrations: ["001_alt.sql"], applied: ["001_alt.sql"], functionsCurrent: true });
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("Backend ist aktuell");
-    expect(result.log).not.toMatch(/^docker /m);
+    expect(result.log).not.toContain("APPLY");
+    expect(result.log).not.toContain("docker restart");
   });
   it("bricht vor dem Umschalten ab, wenn eine Datenbank-Änderung fehlschlägt", () => {
     const result = runDeploy("migration", { backend: true, migrations: ["001_alt.sql", "002_neu.sql"], applied: ["001_alt.sql"] });

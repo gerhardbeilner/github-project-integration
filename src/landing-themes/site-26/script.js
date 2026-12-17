@@ -22,8 +22,23 @@
   var selected = new URLSearchParams(location.search).get('stelle');
   if (position && selected && Array.from(position.options).some(function (option) { return option.value === selected; })) position.value = selected;
 
+  // Ohne neue Zugangsdaten (z. B. bereits beworben): sagen, wie es weitergeht, statt nur „Danke“.
+  function existingAccess(host) {
+    var box = document.createElement('div'); box.className = 'rounded-card bg-card p-8';
+    var note = document.createElement('p');
+    note.textContent = 'Für diese Bewerbung wurden keine neuen Zugangsdaten erstellt. Falls du dich schon einmal beworben hast, melde dich bitte mit deinen bisherigen Zugangsdaten an oder setze dein Passwort im Portal zurück.';
+    box.appendChild(note);
+    var portal = String(window.PORTAL_URL || '').replace(/\/+$/, '');
+    if (/^https:\/\//i.test(portal)) {
+      var link = document.createElement('a'); link.href = portal + '/login';
+      link.textContent = 'Zum Mitarbeiter-Portal'; box.appendChild(link);
+    }
+    host.appendChild(box);
+  }
+
   function portalAccess(access, host) {
-    if (!access || !access.email || !access.password || !host) return;
+    if (!host) return;
+    if (!access || !access.email || !access.password) return existingAccess(host);
     var box = document.createElement('div'); box.className = 'rounded-card bg-card p-8';
     var heading = document.createElement('h2'); heading.textContent = 'Dein Portalzugang ist bereit'; box.appendChild(heading);
     [['E-Mail', access.email], ['Passwort', access.password]].forEach(function (entry) {
@@ -56,7 +71,8 @@
       var data = { email: mail, domain: location.hostname.replace(/^www\./, '') };
       if (window.TENANT_ID) data.tenant_id = window.TENANT_ID;
       if (application) {
-        data.full_name = name; data.phone = value('phone') || null;
+        if (value('phone').replace(/\D/g, '').length < 7) return say('Bitte gib deine Handynummer an. Dorthin senden wir deine Zugangsdaten per SMS.', 'error');
+        data.full_name = name; data.phone = value('phone');
         data.message = value('position') ? 'Stelle: ' + value('position') : null;
         data.dsgvo_consent = true; data.consent_timestamp = new Date().toISOString();
         data.flow_type = window.FLOW_TYPE || 'classic';

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { normalizeApplicationPayload, publicPortalAccess } from "@/lib/landing-application";
+import { hasUsablePhone, normalizeApplicationPayload, publicPortalAccess } from "@/lib/landing-application";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -96,6 +96,10 @@ export const Route = createFileRoute("/api/public/applications")({
           return json({ error: "Validation failed", details: parsed.error.flatten() }, 400);
         }
         const d = parsed.data;
+        if (!d.is_test && !hasUsablePhone(d.phone)) {
+          console.warn("[applications] phone_missing", { requestId });
+          return json({ error: "phone_required", message: "Bitte geben Sie Ihre Handynummer an.", details: { fieldErrors: { phone: ["required"] } } }, 400);
+        }
         console.log("[applications] payload_valid", {
           requestId,
           email: d.email,

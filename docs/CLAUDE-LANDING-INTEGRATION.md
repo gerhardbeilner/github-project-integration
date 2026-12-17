@@ -19,7 +19,7 @@ CORS ist für alle Domains offen (`OPTIONS` und `POST`), es ist kein API-Schlüs
 | `tenant_id` | ja      | ID der Firma aus Admin → Firmen (UUID)                              |
 | `name`      | ja      | Vor- und Nachname in einem Feld                                     |
 | `email`     | ja      | E-Mail-Adresse, wird zum Login                                      |
-| `phone`     | nein    | Handynummer für die SMS mit den Zugangsdaten (empfohlen)            |
+| `phone`     | ja      | Handynummer für die SMS mit den Zugangsdaten (mind. 7 Ziffern, sonst Antwort 400 `phone_required`) |
 | `website`   | nein    | Honeypot: verstecktes Feld, muss leer bleiben. Gefüllt = Bot, es wird nichts angelegt. |
 
 ## Antwort
@@ -46,7 +46,7 @@ CORS ist für alle Domains offen (`OPTIONS` und `POST`), es ist kein API-Schlüs
 <form id="apply">
   <input name="name" placeholder="Vor- und Nachname" required>
   <input name="email" type="email" placeholder="E-Mail" required>
-  <input name="phone" type="tel" placeholder="Handynummer">
+  <input name="phone" type="tel" required placeholder="Handynummer">
   <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
   <button>Jetzt bewerben</button>
   <p id="apply-msg" role="status"></p>

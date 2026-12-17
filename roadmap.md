@@ -75,3 +75,8 @@
 - [x] Generator: Firma per Auswahl, verständliche Speicher-Hinweise, KI-Gespräch/Terminbuchung/SEO/Theme-Inhalte ausgeblendet
 - [ ] Im angemeldeten Portal ansehen (wartet auf Deploy; Vorschau ohne Admin-Anmeldung nicht prüfbar)
 - [ ] Checkliste „Logo“ und „Kernvorlagen“: dafür gibt es noch kein Eingabefeld (wartet auf Jennis Entscheidung: Feld bauen oder Punkt entfernen)
+
+## Bewerbung auf der Landingpage
+- [x] Handynummer Pflicht (Formular it 4 tax und Bewerbungs-Annahme), Hinweis statt nacktem „Danke“, wenn keine neuen Zugangsdaten entstehen
+- [x] Deploy meldet geänderte Websites an die Landing-Server
+- [ ] Ursache der fehlenden Zugangsdaten bei Jennis Testbewerbung klären (wartet auf Protokoll-Ausgabe vom Portal-Server)

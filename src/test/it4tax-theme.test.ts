@@ -42,6 +42,20 @@ describe('it 4 tax Website-Anbindung', () => {
     expect(document.querySelector('[data-lv-apply-thanks] script')).toBeNull();
     expect(document.querySelector('[data-lv-apply-thanks] a')?.getAttribute('href')).toBe('https://portal.example.test/login');
   });
+  it('sendet ohne Handynummer keine Bewerbung', () => {
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch); open('bewerbung');
+    fill('name', 'Test Person'); fill('email', 'test@example.test'); consent();
+    (document.querySelector('[data-lv-apply-send]') as HTMLButtonElement).click();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('erklärt den nächsten Schritt, wenn keine neuen Zugangsdaten erstellt wurden', async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, portal_access: null }) });
+    vi.stubGlobal('fetch', fetch); open('bewerbung');
+    fill('name', 'Test Person'); fill('email', 'test@example.test'); fill('phone', '+49000000000'); fill('position', 'app-tester'); consent();
+    (document.querySelector('[data-lv-apply-send]') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(document.querySelector('[data-lv-apply-thanks]')?.textContent).toContain('bisherigen Zugangsdaten'));
+    expect(document.body.textContent).not.toContain('Dein Portalzugang ist bereit');
+  });
   it('sendet die Kontaktanfrage an das Portal statt an fremde Dienste', async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
     vi.stubGlobal('fetch', fetch); open('kontakt');
@@ -53,7 +67,7 @@ describe('it 4 tax Website-Anbindung', () => {
   });
   it('erlaubt nach einem Versandfehler einen erneuten Versuch', async () => {
     const fetch = vi.fn().mockRejectedValue(new Error('network')); vi.stubGlobal('fetch', fetch); open('bewerbung');
-    fill('name', 'Test Person'); fill('email', 'test@example.test'); fill('position', 'app-tester'); consent();
+    fill('name', 'Test Person'); fill('email', 'test@example.test'); fill('phone', '+49000000000'); fill('position', 'app-tester'); consent();
     const button = document.querySelector('[data-lv-apply-send]') as HTMLButtonElement; button.click();
     await vi.waitFor(() => expect(document.querySelector('[role="status"]')?.textContent).toContain('fehlgeschlagen'));
     await vi.waitFor(() => expect(button.disabled).toBe(false));

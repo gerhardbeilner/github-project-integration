@@ -161,4 +161,4 @@ cd /opt/apps/portal && bash scripts/setup-backend-access.sh root@190.97.165.82
 
 Das legt einen SSH-Schlüssel an, fragt einmal das Backend-Passwort ab und trägt `BACKEND_SSH` in `.env.server` ein. Ohne diesen Zugang stoppt der Deploy, sobald neue Datenbank-Änderungen warten. Das Skript lädt sich bei jedem Lauf selbst in der neuesten Fassung.
 
-Landing- und Bot-Server sind bewusst nicht Teil dieses Portal-Deploys. Bestehende Zeitpläne bleiben erhalten; fehlende Lead-/Zuweisungs-Zeitpläne werden für `portalmitarbeiter.com` eingerichtet, sofern der Cron-Schlüssel verfügbar ist. Kein automatischer Deploy bei GitHub-Push: den Befehl auf dem Server ausführen.
+Nach dem Umschalten meldet das Skript geänderte Website-Themes (`src/landing-themes`) an alle Landing-Server (`themes_resync_requested_at`); deren Agent lädt sie binnen etwa einer Minute selbst nach. Bot-Server sind nicht Teil dieses Portal-Deploys. Bestehende Zeitpläne bleiben erhalten; fehlende Lead-/Zuweisungs-Zeitpläne werden für `portalmitarbeiter.com` eingerichtet, sofern der Cron-Schlüssel verfügbar ist. Kein automatischer Deploy bei GitHub-Push: den Befehl auf dem Server ausführen.

@@ -138,6 +138,23 @@ REMOTE
   { cat "$known"; printf '%s\n' $pending; } | sed '/^$/d' | LC_ALL=C sort -u > "$state.tmp"
   mv "$state.tmp" "$state"
 }
+# Geänderte Website-Themes: Landing-Server holen sie sich nach dieser Markierung selbst (binnen ca. 1 Minute).
+request_theme_resync() {
+  local themes="$PROJECT_DIR/src/landing-themes" marker="$PROJECT_DIR/.deploy-themes-version" hash
+  [ -d "$themes" ] || return 0
+  hash="$(cd "$themes" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)"
+  [ "$hash" != "$(cat "$marker" 2>/dev/null || true)" ] || { printf '  Websites sind aktuell.\n'; return 0; }
+  if [ -z "${BACKEND_SSH:-}" ]; then
+    warn "Websites geändert, aber ohne Backend-Zugang nicht an die Landing-Server gemeldet."
+    return 0
+  fi
+  if backend_ssh "docker exec ${BACKEND_DB_CONTAINER:-supabase-db} psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q -c 'update public.landing_servers set themes_resync_requested_at = now()'" </dev/null; then
+    printf '%s\n' "$hash" > "$marker"
+    printf '  Geänderte Websites an die Landing-Server gemeldet.\n'
+  else
+    warn "Geänderte Websites konnten nicht an die Landing-Server gemeldet werden."
+  fi
+}
 list_pending() {
   local file name
   [ -d "$1" ] || return 0
@@ -224,7 +241,8 @@ main() {
   done
   [ "${healthy:-0}" = 1 ] || { warn "Anmeldeseite antwortet nicht korrekt."; exit 1; }
 
-  log "5/5: Vorhandene Zeitpläne behalten"
+  log "5/5: Websites und Zeitpläne abgleichen"
+  request_theme_resync
   if command -v crontab >/dev/null; then
     cron="$(crontab -l 2>/dev/null || true)"
     if ! printf '%s' "$cron" | grep -q 'lead-mailing-cron'; then
@@ -234,7 +252,7 @@ main() {
       REPO_DIR="$PROJECT_DIR" PORTAL_DOMAIN="$PORTAL_DOMAIN" bash "$PROJECT_DIR/scripts/setup-auto-assign-cron.sh" || warn "Zuweisungs-Zeitplan nicht eingerichtet."
     fi
   fi
-  # Landing- und Bot-Server werden hier bewusst nicht verändert.
+  # Landing-Server ziehen geänderte Websites selbst; Bot-Server werden hier nicht verändert.
   printf '\nNEUE VERSION AKTIV: %s\n' "$release_dir"
   printf 'Sicherung: %s\n' "$backup"
 }

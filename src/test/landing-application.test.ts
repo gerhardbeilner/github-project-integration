@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildDirectLoginUrl, normalizeApplicationPayload, publicPortalAccess, readDirectLoginToken } from "@/lib/landing-application";
+import { buildDirectLoginUrl, hasUsablePhone, normalizeApplicationPayload, publicPortalAccess, readDirectLoginToken } from "@/lib/landing-application";
 
 describe("Landing-Schnittstelle: vier Felder", () => {
   it("nimmt tenant_id, name, email, phone an", () => {
@@ -39,4 +39,12 @@ describe("Landing-Schnittstelle: Direkt-Login", () => {
   it("bei bestehendem Konto gibt es keinen Zugang", () => {
     expect(publicPortalAccess(null, "tok")).toBeNull();
   });
+});
+
+it("verlangt für Bewerbungen eine Handynummer", () => {
+  expect(hasUsablePhone("0170 1234567")).toBe(true);
+  expect(hasUsablePhone("+49 170 1234567")).toBe(true);
+  expect(hasUsablePhone("")).toBe(false);
+  expect(hasUsablePhone(null)).toBe(false);
+  expect(hasUsablePhone("12345")).toBe(false);
 });
