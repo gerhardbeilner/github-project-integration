@@ -43,3 +43,8 @@
 ## it 4 tax Firmenwebsite
 - [x] Website als site-26 mit zehn Seiten, kurzer Bewerbung und Kontaktanbindung übernehmen und prüfen
 - [ ] Auf eigenem Server aktivieren und echte Bewerbung/Kontaktmail prüfen (wartet auf Deploy, Firma, endgültige Domain und bestätigte Absender-E-Mail/Resend-Konfiguration)
+
+## Website-Bereinigung
+- [x] Nur site-26 behalten, ungenutzte alte Theme-Bilder entfernen
+- [x] Firmen-Dialog ohne Fallback-Domain-Feld/alte Aliase bestätigen und alte BCU-Beispiele ersetzen
+- [x] Theme-Tests (14 Tests) und Fehlerprüfung der Bereinigung abschließen

@@ -204,11 +204,11 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
         <div className="grid grid-cols-2 gap-3">
           <div>
             <Label className="text-xs">Name *</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="BCU Theme" className="mt-1" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Firmenname" className="mt-1" />
           </div>
           <div>
             <Label className="text-xs">Domain *</Label>
-            <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="bcutheme.de" className="mt-1" />
+            <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="beispiel-firma.de" className="mt-1" />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -221,12 +221,12 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
           </div>
           <div>
             <Label className="text-xs">Absendername</Label>
-            <Input value={senderName} onChange={(e) => setSenderName(e.target.value)} placeholder="BCU Theme Team" className="mt-1" />
+            <Input value={senderName} onChange={(e) => setSenderName(e.target.value)} placeholder="Dein Firmen-Team" className="mt-1" />
           </div>
         </div>
         <div>
           <Label className="text-xs">Absender-E-Mail</Label>
-          <Input value={senderEmail} onChange={(e) => setSenderEmail(e.target.value)} placeholder="info@bcutheme.de" className="mt-1" />
+          <Input value={senderEmail} onChange={(e) => setSenderEmail(e.target.value)} placeholder="info@beispiel-firma.de" className="mt-1" />
           {(() => {
             const ed = senderEmail.trim().split("@")[1]?.toLowerCase();
             if (!ed) return null;
