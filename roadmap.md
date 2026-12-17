@@ -48,3 +48,7 @@
 - [x] Nur site-26 behalten, ungenutzte alte Theme-Bilder entfernen
 - [x] Firmen-Dialog ohne Fallback-Domain-Feld/alte Aliase bestätigen und alte BCU-Beispiele ersetzen
 - [x] Theme-Tests (14 Tests) und Fehlerprüfung der Bereinigung abschließen
+
+## Neues Theme und Deploy-Quelle
+- [ ] premium-digital-experience als Firmenwebsite einbinden und prüfen (wartet auf ZIP oder erreichbare Quelle; GitHub-Link liefert 404)
+- [ ] Dauerhafte Deploy-Quelle auf das aktuelle Projekt umstellen (ausdrücklich im nächsten Schritt; neuer Link noch festzulegen)
