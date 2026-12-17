@@ -50,7 +50,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Download, Globe, Loader2, CheckCircle2, Eye, ExternalLink, Save, Archive, ArchiveRestore, Power, Pencil, Plus, Copy, ExternalLink as LinkIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { applyFlowCopy } from "@/lib/flow-copy";
+import { LANDING_APPLICATIONS_ENDPOINT, landingPortalUrl, withLandingConnectionDefaults } from "@/lib/landing-generator-defaults";
 
 export const Route = createFileRoute("/admin/landing-generator")({
   head: () => ({
@@ -142,7 +142,7 @@ const EMPTY: Branding = {
   geschaeftsfuehrer: "",
   impressum: "",
   landing_domain: "",
-  api_endpoint: "",
+  api_endpoint: LANDING_APPLICATIONS_ENDPOINT,
   portal_url: "",
   meta_pixel_id: "",
   meta_pixel_code: "",
@@ -356,20 +356,6 @@ function LandingGeneratorPage() {
   const slotsForOutput = normalizeSlotsForTheme(themeId, slotValues, withSeoDefaults(branding));
 
 
-  // Pflichtangaben nach § 5 DDG — fehlen sie, ist das Impressum unvollständig.
-  const impressumMissing = (
-    [
-      ["Firmenname", branding.firmenname],
-      ["Straße & Hausnummer", branding.strasse],
-      ["PLZ", branding.plz],
-      ["Stadt", branding.stadt],
-      ["Kontakt-E-Mail", branding.email],
-      ["Vertretungsberechtigte(r) / Geschäftsführer", branding.geschaeftsfuehrer],
-    ] as const
-  )
-    .filter(([, value]) => !String(value ?? "").trim())
-    .map(([label]) => label);
-
   const selectTheme = (id: string) => {
     setThemeId(id);
     setSitePages(isSiteTheme(id) ? defaultSitePages(id) : null);
@@ -410,37 +396,8 @@ function LandingGeneratorPage() {
     reader.readAsDataURL(f);
   };
 
-  // Standard-Textwelt je Modus (Vermittlung vs. Fast-Track) in die Hero-Slots setzen.
-  const applyModeCopy = (flow: string, onlyDefaults = true) => {
-    setSlotValues((v) => applyFlowCopy(themeId, flow, v, themeSlotDefaults(themeId), onlyDefaults));
-  };
-
   const set = (key: keyof Branding) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setBranding((b) => ({ ...b, [key]: e.target.value }));
-
-  const onLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f) { setLogoDataUrl(null); return; }
-    if (f.size > 8 * 1024 * 1024) {
-      toast({ title: "Logo zu groß", description: "Max. 8 MB.", variant: "destructive" });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => setLogoDataUrl(typeof reader.result === "string" ? reader.result : null);
-    reader.readAsDataURL(f);
-  };
-
-  const onFavicon = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f) { setFaviconDataUrl(null); return; }
-    if (f.size > 200 * 1024) {
-      toast({ title: "Favicon zu groß", description: "Max. 200 KB.", variant: "destructive" });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => setFaviconDataUrl(typeof reader.result === "string" ? reader.result : null);
-    reader.readAsDataURL(f);
-  };
 
   // Live-Preview: Theme-HTML/CSS clientseitig mit Platzhaltern füllen und
   // als single-doc <iframe srcdoc> rendern (Logo als data-URL inline).
@@ -577,9 +534,9 @@ document.addEventListener('click', function(e){
 }, true);
 var __FLOW = ${JSON.stringify(branding.flow_type || "classic")};
 var __WA = ${JSON.stringify(branding.whatsapp_enabled ? (branding.whatsapp_number || "").replace(/[^0-9]/g, "") : "")};
-var __API = ${JSON.stringify(branding.api_endpoint || "")};
+var __API = ${JSON.stringify(LANDING_APPLICATIONS_ENDPOINT)};
 var __TENANT = ${JSON.stringify(branding.tenant_id || "")};
-var __PORTAL = ${JSON.stringify(branding.portal_url || "")};
+var __PORTAL = ${JSON.stringify(branding.flow_type === "fast" ? landingPortalUrl(branding.landing_domain) : branding.portal_url)};
 var __SLUG = ${JSON.stringify(branding.source_slug || branding.landing_domain || branding.firmenname || "preview")};
 function __waFormatNumber(num){ var d=String(num||'').replace(/[^0-9]/g,''); if(!d) return ''; if(d.length>4) return '+'+d.slice(0,2)+' '+d.slice(2,5)+' '+d.slice(5); return '+'+d; }
 function showApplicationModal(opts){
@@ -689,16 +646,12 @@ document.addEventListener('submit', function(e){
       toast({ title: "Fehlende Felder", description: "Firmenname und E-Mail sind Pflicht.", variant: "destructive" });
       return;
     }
-    if (branding.flow_type !== "broker" && !branding.api_endpoint) {
-      toast({ title: "API-Endpoint fehlt", description: "Klassisch/Fast-Track brauchen den Portal-API-Endpoint.", variant: "destructive" });
-      return;
-    }
     if (!branding.landing_domain.trim()) {
       toast({ title: "Landing-Domain fehlt", description: "Trage die öffentliche Domain ein (z.B. easy-gmbh.de) — wird für Canonical/SEO benötigt.", variant: "destructive" });
       return;
     }
-    if (branding.flow_type === "fast" && !branding.portal_url.trim()) {
-      toast({ title: "Portal-URL fehlt", description: "Fast-Track braucht eine Portal-URL für die Weiterleitung. Trage z.B. https://portal.deine-firma.de ein.", variant: "destructive" });
+    if (branding.flow_type === "fast" && !landingPortalUrl(branding.landing_domain)) {
+      toast({ title: "Domain ungültig", description: "Aus der Landing-Domain konnte keine Portal-Adresse gebildet werden.", variant: "destructive" });
       return;
     }
     if (!branding.tenant_id.trim()) {
@@ -708,7 +661,7 @@ document.addEventListener('submit', function(e){
 
     setLoading(true);
     try {
-      const res = await generate({ data: { themeId, branding: withSeoDefaults(branding), logoDataUrl, faviconDataUrl, slots: slotsForOutput } });
+      const res = await generate({ data: { themeId, branding: withLandingConnectionDefaults(withSeoDefaults(branding)), logoDataUrl, faviconDataUrl, slots: slotsForOutput } });
       // Base64 → Blob → Download
       const bin = atob(res.zipBase64);
       const bytes = new Uint8Array(bin.length);
@@ -741,9 +694,8 @@ document.addEventListener('submit', function(e){
 
   const validateRequired = (): string | null => {
     if (!branding.firmenname || !branding.email) return "Firmenname und E-Mail sind Pflicht.";
-    if (branding.flow_type !== "broker" && !branding.api_endpoint) return "API-Endpoint ist für Klassisch/Fast-Track Pflicht.";
     if (!branding.landing_domain.trim()) return "Landing-Domain fehlt.";
-    if (branding.flow_type === "fast" && !branding.portal_url.trim()) return "Fast-Track braucht Portal-URL.";
+    if (branding.flow_type === "fast" && !landingPortalUrl(branding.landing_domain)) return "Aus der Landing-Domain konnte keine Portal-Adresse gebildet werden.";
     const needsCalendly =
       branding.booking_mode === "calendly" ||
       (branding.booking_mode === "quiz" && branding.quiz_end_mode === "register_and_calendly");
@@ -767,7 +719,7 @@ document.addEventListener('submit', function(e){
     }
     setSaving(true);
     try {
-      const b = withSeoDefaults(branding);
+      const b = withLandingConnectionDefaults(withSeoDefaults(branding));
       const row = await saveFn({ data: {
         id: editingId ?? undefined,
         slug: finalSlug,
@@ -780,7 +732,7 @@ document.addEventListener('submit', function(e){
           telefon: b.telefon, telefon_2: b.telefon_2, strasse: b.strasse, plz: b.plz, stadt: b.stadt,
           hrb: b.hrb, registergericht: b.registergericht, ust_id: b.ust_id, steuernummer: b.steuernummer,
           geschaeftsfuehrer: b.geschaeftsfuehrer, impressum: b.impressum,
-          api_endpoint: String(b.api_endpoint || "").trim().replace(/\/api\/public\/application\/?$/i, "/api/public/applications"), portal_url: b.portal_url, tenant_id: b.tenant_id,
+          api_endpoint: b.api_endpoint, portal_url: b.portal_url, tenant_id: b.tenant_id,
           meta_pixel_id: (b.meta_pixel_id || "").trim(),
           meta_pixel_code: (b.meta_pixel_code || "").trim(),
           portal_theme: b.portal_theme || "clean",
@@ -902,7 +854,7 @@ document.addEventListener('submit', function(e){
       );
       setPreviewPageSlug("");
       setSlotValues(normalizeSlotsForTheme(row.theme_id, row.slots ?? {}, withSeoDefaults(loadedBranding)));
-      setBranding(loadedBranding);
+      setBranding(withLandingConnectionDefaults(loadedBranding));
       window.scrollTo({ top: 0, behavior: "smooth" });
       toast({ title: "Landing geladen", description: row.domain });
     } catch (e: any) {
@@ -984,8 +936,6 @@ document.addEventListener('submit', function(e){
       toast({ title: "Wiederherstellen nicht möglich", description: e instanceof Error ? e.message : "Bitte erneut versuchen.", variant: "destructive" });
     }
   };
-
-  const apiPlaceholder = "https://mb-portal.de/api/public/applications";
 
   return (
     <div className="p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
@@ -1205,72 +1155,23 @@ document.addEventListener('submit', function(e){
           {/* Step 2: Branding */}
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm">2. Branding & Inhalte</CardTitle>
-              <CardDescription>Änderungen erscheinen sofort in der Live-Vorschau rechts.</CardDescription>
+              <CardTitle className="text-sm">2. Grundeinstellungen</CardTitle>
+              <CardDescription>Nur Zuordnung, Domain und optionale Kontakt- und Tracking-Funktionen.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* Setup-Vorlage / Pflichtfeld-Hilfe */}
               <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs space-y-2">
-                <div className="font-semibold text-primary">📋 Setup-Vorlage — was MUSS rein, damit es funktioniert</div>
-                <ul className="space-y-1.5 text-muted-foreground">
-                  <li><strong className="text-foreground">Firmenname *</strong> — z.B. <code>UWK Consulting GmbH</code></li>
-                  <li><strong className="text-foreground">Kontakt-E-Mail *</strong> — Reply-Adresse, z.B. <code>info@uwk-consulting.de</code></li>
-                  <li><strong className="text-foreground">Landing-Domain *</strong> — Domain der Landing (ohne <code>https://</code>), z.B. <code>uwk-consulting.de</code></li>
-                  <li>
-                    <strong className="text-foreground">API-Endpoint *</strong> — IMMER dein zentrales Portal-Backend:<br/>
-                    <code>https://mb-portal.de/api/public/applications</code> (für alle Kunden gleich)
-                  </li>
-                  <li>
-                    <strong className="text-foreground">Tenant-ID *</strong> — UUID aus Admin → Tenants → Spalte „ID" kopieren.<br/>
-                    Ohne Tenant-ID kommen Bewerbungen NICHT beim richtigen Kunden an (Reminder/Accept-Mail nutzen falschen SMTP).
-                  </li>
-                  <li>
-                    <strong className="text-foreground">Mitarbeiter-Portal URL *</strong> (bei Fast-Track Pflicht) — Portal des Tenants,<br/>
-                    z.B. <code>https://portal.uwk-consulting.de</code>. Nach Bewerbung Auto-Redirect zur Registrierung.
-                  </li>
-                  <li><strong className="text-foreground">WhatsApp-Nummer</strong> (optional) — international ohne <code>+</code>, z.B. <code>491701234567</code>. Aktiviert Floating-Button + Kontakt-Card.</li>
-                  <li><strong className="text-foreground">Logo / Favicon / Farben</strong> — empfohlen, aber nicht Pflicht.</li>
-                </ul>
-                <div className="pt-1 text-[11px] text-muted-foreground">
-                  Felder unten ohne <span className="text-primary">*</span> sind optional (Impressum-Daten, SEO-Bild, Telefon-2, etc.).
-                </div>
+                <div className="font-semibold text-primary">Nur noch die aktuellen Angaben</div>
+                <p className="text-muted-foreground">
+                  Pflicht sind Firmenname, Kontakt-E-Mail, Landing-Domain und Tenant-ID.
+                  Bewerbungen laufen automatisch über das zentrale Portal; die Portal-Adresse wird als <code>portal.&lt;Landing-Domain&gt;</code> gebildet.
+                </p>
+                <p className="text-muted-foreground">
+                  WhatsApp und Meta-Pixel sind optional. Inhalte und Rechtstexte der professionell erstellten Website bleiben unverändert.
+                </p>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-3">
                 <Field label="Firmenname *"><Input value={branding.firmenname} onChange={set("firmenname")} placeholder="Mustermann GmbH" /></Field>
-                <Field label="Logo (PNG/JPG/SVG, max 8 MB)">
-                  <div className="space-y-2">
-                    <Input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={onLogo} />
-                    {logoDataUrl && (
-                      <div className="rounded border bg-muted/30 p-2 flex items-center justify-center h-16">
-                        <img src={logoDataUrl} alt="Logo Preview" className="max-h-12 object-contain" />
-                      </div>
-                    )}
-                    <p className="text-[10px] text-muted-foreground">Empfohlen: ≥200×60 px, transparenter Hintergrund.</p>
-                  </div>
-                </Field>
-                <Field label="Favicon (ICO/PNG/SVG, max 200 KB)">
-                  <div className="space-y-2">
-                    <Input type="file" accept="image/x-icon,image/vnd.microsoft.icon,image/png,image/svg+xml" onChange={onFavicon} />
-                    {faviconDataUrl && (
-                      <div className="rounded border bg-muted/30 p-2 flex items-center justify-center h-12">
-                        <img src={faviconDataUrl} alt="Favicon Preview" className="max-h-8 object-contain" />
-                      </div>
-                    )}
-                  </div>
-                </Field>
-                <Field label="Primärfarbe">
-                  <div className="flex gap-2">
-                    <Input type="color" value={branding.primary_color} onChange={set("primary_color")} className="w-16 p-1 h-10" />
-                    <Input value={branding.primary_color} onChange={set("primary_color")} />
-                  </div>
-                </Field>
-                <Field label="Sekundärfarbe">
-                  <div className="flex gap-2">
-                    <Input type="color" value={branding.secondary_color} onChange={set("secondary_color")} className="w-16 p-1 h-10" />
-                    <Input value={branding.secondary_color} onChange={set("secondary_color")} />
-                  </div>
-                </Field>
                 <Field label="WhatsApp-Nummer (international, ohne +)"><Input value={branding.whatsapp_number} onChange={set("whatsapp_number")} placeholder="491234567890" /></Field>
                 <Field label="WhatsApp im Erfolgs-Popup & als Floating-Button anzeigen">
                   <label className="flex items-center gap-2 h-10 text-sm cursor-pointer">
@@ -1286,27 +1187,7 @@ document.addEventListener('submit', function(e){
                   </label>
                 </Field>
                 <Field label="Kontakt-E-Mail *"><Input type="email" value={branding.email} onChange={set("email")} /></Field>
-                <Field label="Telefon"><Input value={branding.telefon} onChange={set("telefon")} /></Field>
-                <Field label="Straße & Hausnummer"><Input value={branding.strasse} onChange={set("strasse")} /></Field>
-                <Field label="PLZ"><Input value={branding.plz} onChange={set("plz")} maxLength={20} /></Field>
-                <Field label="Stadt"><Input value={branding.stadt} onChange={set("stadt")} /></Field>
-                <Field label="HRB-Nummer"><Input value={branding.hrb} onChange={set("hrb")} /></Field>
-                <Field label="Registergericht"><Input value={branding.registergericht} onChange={set("registergericht")} placeholder="Amtsgericht Berlin" /></Field>
-                <Field label="USt-IdNr."><Input value={branding.ust_id} onChange={set("ust_id")} placeholder="DE123456789" /></Field>
-                <Field label="Steuernummer"><Input value={branding.steuernummer} onChange={set("steuernummer")} /></Field>
-                <Field label="Geschäftsführer"><Input value={branding.geschaeftsfuehrer} onChange={set("geschaeftsfuehrer")} /></Field>
-                <Field label="Telefon 2 (optional)"><Input value={branding.telefon_2} onChange={set("telefon_2")} /></Field>
                 <Field label="Landing-Domain * (für SEO/Canonical & OG-URL)"><Input value={branding.landing_domain} onChange={set("landing_domain")} placeholder="easy-gmbh.de" /></Field>
-                <Field label="Tracking-Slug (Funnel-Statistik)">
-                  <Input
-                    value={branding.source_slug}
-                    onChange={set("source_slug")}
-                    placeholder={branding.landing_domain || "z.B. kw24-fast-de"}
-                  />
-                  <p className="text-[10px] text-muted-foreground mt-1">
-                    Wird mit jeder Bewerbung gespeichert (<code>source_slug</code>). So siehst du im Funnel-Panel: <em>1000 Bewerbungen → 650 registriert → 210 abgeschlossen</em>. Leer = Domain wird automatisch genutzt.
-                  </p>
-                </Field>
                 <Field label="Meta-/Facebook-Pixel-ID (optional)">
                   <Input value={branding.meta_pixel_id} onChange={set("meta_pixel_id")} placeholder="z.B. 1234567890123456" />
                   <p className="text-[10px] text-muted-foreground mt-1">
@@ -1326,16 +1207,6 @@ document.addEventListener('submit', function(e){
                     Gefüllt: Dieser Code wird 1:1 eingebunden und <strong>überschreibt die Pixel-ID oben</strong>. Das Ereignis <code>Lead</code> auf <code>/danke</code> und der Einwilligungs-Hinweis bleiben automatisch erhalten. Leer = es gilt die Pixel-ID.
                   </p>
                 </Field>
-                <Field label="API-Endpoint für Bewerbungen *">
-                  <Input value={branding.api_endpoint} onChange={set("api_endpoint")} placeholder={apiPlaceholder} />
-                  <p className="text-[10px] text-muted-foreground mt-1">Immer das zentrale Portal-Backend: <code>https://mb-portal.de/api/public/applications</code></p>
-                </Field>
-                {branding.flow_type === "fast" && (
-                  <Field label="Mitarbeiter-Portal URL * (Redirect nach Fast-Track-Bewerbung)">
-                    <Input value={branding.portal_url} onChange={set("portal_url")} placeholder="https://portal.uwk-consulting.de" />
-                    <p className="text-[10px] text-muted-foreground mt-1">Tenant-eigenes Portal. Bei Fast-Track wird der Bewerber hierhin zu <code>/register</code> weitergeleitet.</p>
-                  </Field>
-                )}
                 {branding.flow_type === "fast" && (
                   <div className="sm:col-span-2 space-y-2 rounded-lg border border-border bg-muted/30 p-3">
                     <Label className="text-xs font-semibold">Portal-Design (Login & Registrierung)</Label>
@@ -1365,74 +1236,12 @@ document.addEventListener('submit', function(e){
                   </div>
                 )}
 
-                <Field label="Supabase URL (optional — nur bei Direkt-Insert)">
-                  <Input value={branding.supabase_url} onChange={set("supabase_url")} placeholder="leer lassen" />
-                </Field>
-                <Field label="Supabase Anon Key (optional)">
-                  <Input value={branding.supabase_anon_key} onChange={set("supabase_anon_key")} placeholder="leer lassen" />
-                </Field>
                 <Field label="Tenant-ID * (UUID aus Admin → Tenants)">
                   <Input value={branding.tenant_id} onChange={set("tenant_id")} placeholder="z.B. 6b9c1f2a-4d3e-…" />
                   <p className="text-[10px] text-muted-foreground mt-1">Pflicht! Ohne Tenant-ID landet die Bewerbung beim falschen Mandanten.</p>
                 </Field>
 
               </div>
-              <Field label="Impressum-Text">
-                <Textarea rows={4} value={branding.impressum} onChange={set("impressum")} />
-              </Field>
-
-              {/* Flow-Typ — neue Seiten sind immer einheitlich (Fast-Track):
-                  Bewerbung, Termin und Portal laufen auf derselben Domain.
-                  "Vermittlung" bleibt nur sichtbar, wenn eine Bestandsseite
-                  noch auf broker steht (Bearbeitung von Altseiten). */}
-              <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
-                <Label className="text-xs font-semibold">Bewerbungs-Weg</Label>
-                {branding.flow_type === "broker" ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    🤝 <strong>Bestandsseite „Vermittlung“</strong> — leitet weiter zur verknüpften Firma. Für neue Seiten gibt es diesen Weg nicht mehr; bestehende Seiten laufen unverändert weiter.
-                  </p>
-                ) : (
-                  <p className="text-[11px] text-muted-foreground">
-                    ✅ <strong>Direkte Bewerbung</strong> — Bewerbung, Termin und Portal laufen auf derselben Seite, ohne Weiterleitung zu einer anderen Firma. Calendly-Link und Portal-URL dieser Firma hinterlegen.
-                  </p>
-                )}
-                <button
-                  type="button"
-                  onClick={() => applyModeCopy(branding.flow_type, false)}
-                  className="text-[11px] underline text-muted-foreground hover:text-foreground"
-                >
-                  Standard-Texte einsetzen (überschreibt Hero-Texte)
-                </button>
-              </div>
-
-              {/* Bewerbungs-Weg pro Landingpage */}
-              <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
-                <div>
-                  <Label className="text-xs font-semibold">Bewerbungs-Weg nach dem Formular</Label>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Calendly und Fragen-Strecke sind abgeschaltet.
-                  </p>
-                </div>
-                <div className="rounded-md border-2 border-primary bg-primary/5 p-3 text-xs">
-                  <div className="font-semibold">Sofort ins Portal</div>
-                  <div className="text-[11px] text-muted-foreground mt-1">Einziger Weg: Konto wird sofort angelegt, Zugangsdaten auf der Seite, per Mail und SMS.</div>
-                </div>
-                {false && (
-                  <div className="pt-2 border-t border-border/60 space-y-1.5">
-                    <Label className="text-xs font-medium">Was wird nach der Fragen-Strecke angeboten?</Label>
-                    <select
-                      value={branding.quiz_end_mode}
-                      onChange={(e) => setBranding((b) => ({ ...b, quiz_end_mode: e.target.value as Branding["quiz_end_mode"] }))}
-                      className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs"
-                    >
-                      <option value="register_only">Nur „Jetzt registrieren“ (direkt ins Portal, kein Call)</option>
-                      <option value="register_with_chat">„Jetzt registrieren“ + Hinweis „Für Fragen schreiben Sie uns im Portal-Chat“</option>
-                      <option value="register_and_calendly">„Jetzt registrieren“ + optional „Kennenlerncall buchen“ (Calendly)</option>
-                    </select>
-                  </div>
-                )}
-              </div>
-
               {/* KI-Bewerbungsgespräch — nur Fast-Track + Klassisch. Bei Vermittlung erbt der Lead die Einstellung der verknüpften Fast-Track-Landing. */}
               {branding.flow_type === "broker" ? (
                 <div className="rounded-lg border border-dashed border-border bg-muted/20 p-3 text-[11px] text-muted-foreground">
@@ -1783,18 +1592,6 @@ document.addEventListener('submit', function(e){
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {impressumMissing.length > 0 && (
-                <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
-                  <p className="font-medium text-amber-700 dark:text-amber-400">
-                    Impressum unvollständig — rechtlich erforderliche Angaben fehlen:
-                  </p>
-                  <p className="mt-1 text-muted-foreground">{impressumMissing.join(" · ")}</p>
-                  <p className="mt-1 text-muted-foreground">
-                    Bitte in Schritt „Firmendaten" ergänzen. Fehlende Felder werden im Impressum weggelassen.
-                  </p>
-                </div>
-              )}
-
               <Field label="Interner Slug (a-z, 0-9, -) — leer = aus Domain generieren">
                 <Input
                   value={slug}

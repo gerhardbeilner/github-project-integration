@@ -58,3 +58,8 @@
 - [ ] Anmeldung, Bewerbung und Chat auf dem Server nach Deploy im Browser abnehmen (wartet auf Jenni)
 - [x] Ausstehende Datenbank-Änderungen (manual-migrations) für den neuen Stand prüfen und gesondert freigeben (wartet auf Jennis Prüf-Ausgabe)
 - [ ] Lovable-Git-Verbindung zur neuen Quelle bestätigen (wartet auf Prüfung in Project settings → Git; aus dem Chat nicht umstellbar)
+
+## Generator-Bereinigung
+- [x] Veraltete Generator-Felder und WebID-Schalter entfernen, Bestandsdaten unverändert lassen
+- [x] Feste Bewerbungsadresse und automatische Portal-Adresse testen und Formular prüfen
+- [ ] Generator-Bereinigung beim nächsten Deploy auf dem eigenen Portal-Server ausrollen

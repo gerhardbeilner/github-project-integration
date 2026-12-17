@@ -75,7 +75,6 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
   const [allowedEmploymentTypes, setAllowedEmploymentTypes] = useState<string[]>(
     ((tenant as any)?.allowed_employment_types as string[] | undefined) ?? ["minijob", "teilzeit", "vollzeit"]
   );
-  const [webidEnabled, setWebidEnabled] = useState<boolean>(!!(tenant as any)?.webid_enabled);
   const [replyToEmail, setReplyToEmail] = useState((tenant as any)?.reply_to_email ?? "");
   const [welcomeSubject, setWelcomeSubject] = useState((tenant as any)?.welcome_email_subject ?? "Willkommen im Team!");
   const [welcomeBody, setWelcomeBody] = useState((tenant as any)?.welcome_email_body ?? "");
@@ -142,7 +141,6 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
       contract_additions: contractAdditions.trim() || null,
       allowed_employment_types:
         allowedEmploymentTypes.length > 0 ? allowedEmploymentTypes : ["minijob", "teilzeit", "vollzeit"],
-      webid_enabled: webidEnabled,
       reply_to_email: replyToEmail.trim() || null,
       welcome_email_subject: welcomeSubject.trim() || "Willkommen im Team!",
       welcome_email_body: welcomeBody.trim() || null,
@@ -319,17 +317,6 @@ function TenantForm({ tenant, onSaved }: { tenant?: Tenant; onSaved: () => void 
             Nur die aktivierten Arten stehen Bewerbern dieses Mandanten bei der Registrierung zur Auswahl.
           </p>
         </div>
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-border p-3">
-          <div>
-            <Label className="text-xs">WebID-Identifikation</Label>
-            <p className="text-[10px] text-muted-foreground mt-1">
-              Blendet das WebID-Modul für dieses Unternehmen im Mitarbeiter- und Admin-Portal ein bzw. aus.
-              Vorhandene Daten bleiben beim Ausschalten erhalten.
-            </p>
-          </div>
-          <Switch checked={webidEnabled} onCheckedChange={setWebidEnabled} />
-        </div>
-
         {tenant && (
           <div className="space-y-2 pt-2">
             <Label className="text-xs flex items-center gap-1.5">
