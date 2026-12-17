@@ -130,27 +130,25 @@ Server Zugang zum Backup-Server.
 
 Weiterhin möglich mit `ROLE=all` (Backend + Portal + WebID, zusätzlich `WEBID_DOMAIN=…`).
 
-## Bestehenden Portal-Server auf die neue Git-Quelle umstellen
+## Bestehenden Portal-Server aktualisieren
 
-Die neue Quelle ist `https://github.com/gerhardbeilner/github-project-integration.git`, Branch `main`.
-Lovables Git-Verbindung muss dieses Repository mit dem aktuellen Projektstand versorgen; die Server-Skripte ändern die Lovable-Verbindung nicht. Das Repository liefert ohne Anmeldung aktuell 404. Bei einem privaten Repository zuerst Lesezugriff für den Server prüfen (vorhandener Zugang oder `scripts/set-git-token.sh`). Kein Token in Chat oder Git-URL eintragen.
+Die Quelle ist `https://github.com/gerhardbeilner/github-project-integration.git`, Branch `main`.
+Lovables Git-Verbindung muss dieses Repository mit dem aktuellen Projektstand versorgen; die Server-Skripte ändern die Lovable-Verbindung nicht. Private Repositorys benötigen Lesezugriff für den Server. Kein Token in Chat oder Git-URL eintragen.
 
-Vor dem ersten Wechsel vorhandene lokale Änderungen und Server-Konfiguration sichern. Danach auf dem Portal-Server:
-
-```bash
-cd /opt/apps/portal
-git status --short
-git ls-remote https://github.com/gerhardbeilner/github-project-integration.git refs/heads/main
-```
-
-Nur wenn die Quelle lesbar ist, der aktuelle Projektstand dort liegt und lokale Änderungen gesichert sind:
+Auf der bereits eingerichteten „zweiteinstanz“ das neue Deploy-Skript einmal laden, ohne vorher die Server-Einstellungen zu überschreiben:
 
 ```bash
-cd /opt/apps/portal
-git remote set-url origin https://github.com/gerhardbeilner/github-project-integration.git
-git fetch origin main
-git reset --hard origin/main
-REPO_URL=https://github.com/gerhardbeilner/github-project-integration.git bash scripts/deploy.sh
+cd /opt/apps/portal && git fetch origin main && git show FETCH_HEAD:scripts/deploy.sh > /tmp/portal-deploy.sh && bash /tmp/portal-deploy.sh
 ```
 
-`deploy.sh` holt bei jedem Aufruf den neuesten Stand von `main`. Es startet nicht automatisch bei einem GitHub-Push. Das Skript kann vorhandene Migrationen anwenden und Server synchronisieren; den ersten Aufruf daher als tatsächlichen Server-Deploy behandeln. Ein bisher gesetztes `REPO_URL` muss ebenfalls auf die neue Quelle zeigen, sonst übersteuert es den Standard.
+Danach reicht bei jeder Aktualisierung:
+
+```bash
+cd /opt/apps/portal && ./scripts/deploy.sh
+```
+
+Das Skript sichert `.env`, `.env.server`, lokale Git-Änderungen und die bisherigen Commit-/Release-Verweise unter `.deploy-backups/`. Es ersetzt anschließend die Projektdateien durch den neuesten Stand und stellt die Server-Einstellungen wieder her. Abhängigkeiten und Build laufen mit npm/Node.js, nicht Bun. Die aktive Verknüpfung ist `.current`, passend zum vorhandenen Dienst `portal.service` (`PORTAL_BUILD_DIR=/opt/apps/portal/.current`).
+
+Ein fehlgeschlagener Build schaltet nicht um. Nach der Umschaltung werden `/login` auf Port 3000 und der Dienststatus geprüft; bei Fehlern wird das bisherige Release wieder verknüpft und gestartet. Die Prüfung ersetzt keine echte Anmeldung oder Bewerbung. `PORT`, `SERVICE_NAME`, `PROJECT_DIR`, `ACTIVE_RELEASE_LINK` und `REPO_URL` sind bei abweichender Einrichtung überschreibbar.
+
+Datenbankmigrationen sowie Landing-/Bot-/Backend-Synchronisation sind bewusst nicht Teil dieses Portal-Deploys. Bestehende Zeitpläne bleiben erhalten; fehlende Lead-/Zuweisungs-Zeitpläne werden für `portalmitarbeiter.com` eingerichtet, sofern der Cron-Schlüssel verfügbar ist. Kein automatischer Deploy bei GitHub-Push: den Befehl auf dem Server ausführen.

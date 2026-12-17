@@ -63,3 +63,7 @@
 - [x] Veraltete Generator-Felder und WebID-Schalter entfernen, Bestandsdaten unverändert lassen
 - [x] Feste Bewerbungsadresse und automatische Portal-Adresse testen und Formular prüfen
 - [ ] Generator-Bereinigung beim nächsten Deploy auf dem eigenen Portal-Server ausrollen
+
+## Einfacher Portal-Deploy
+- [x] deploy.sh auf Node.js, .current, gesicherte Einstellungen und Rückkehr bei Startfehler umstellen; alte Server-Syncs entfernen
+- [ ] Neues Deploy-Skript einmal auf dem Portal-Server laden und ausführen (wartet auf Jenni)
