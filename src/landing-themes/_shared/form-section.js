@@ -2,23 +2,13 @@
 (function(){
   /* Mail-Modus: Zugangsdaten direkt nach der Bewerbung anzeigen. */
   function lvShowPortalAccess(res, host){
-    var pa=res&&res.portal_access; if(!pa||!host) return false;
-    function e(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-    var url=/^https?:\/\//i.test(String(pa.login_url||''))?String(pa.login_url):'';
-    var d=document.createElement('div'); d.className='lv-portal-access';
-    d.style.cssText='margin:20px auto 0;max-width:520px;padding:22px 22px 18px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 10px 30px -12px rgba(15,23,42,.25);text-align:left;font-size:15px;line-height:1.5;';
-    d.innerHTML='<div style="font-weight:700;font-size:18px;margin-bottom:6px">Ihr Zugang ist bereit</div>'
-      +'<div style="color:#475569;margin-bottom:14px">Loggen Sie sich jetzt ein und machen Sie direkt weiter. Die Daten haben wir Ihnen auch per E-Mail und SMS geschickt.</div>'
-      +'<div style="display:grid;grid-template-columns:auto 1fr;gap:6px 12px;background:#f8fafc;border-radius:10px;padding:12px 14px;margin-bottom:12px">'
-      +'<span style="color:#64748b">Portal</span><strong style="word-break:break-all">'+e(url)+'</strong>'
-      +'<span style="color:#64748b">E-Mail</span><strong style="word-break:break-all">'+e(pa.email)+'</strong>'
-      +'<span style="color:#64748b">Passwort</span><strong style="font-family:monospace;letter-spacing:.5px">'+e(pa.password)+'</strong></div>'
-      +'<div style="background:#fef3c7;border-left:4px solid #f59e0b;border-radius:8px;padding:10px 12px;font-size:13.5px;color:#78350f;margin-bottom:14px"><strong>Wichtig:</strong> Bitte ändern Sie Ihr Passwort direkt nach dem ersten Login.</div>'
-      +(url?'<a href="'+e(url)+'?email='+encodeURIComponent(pa.email)+'" style="display:block;text-align:center;background:#0f172a;color:#fff;text-decoration:none;font-weight:600;padding:13px 16px;border-radius:10px">Jetzt einloggen →</a>':'');
-    host.appendChild(d);
-    try{d.scrollIntoView({behavior:'smooth',block:'center'});}catch(_){}
-    return true;
+    if (!res || !res.portal_access || !host) return false;
+    host.classList.add('lv-access-shell');
+    var intro = host.querySelector('.lv-form-intro'); if (intro) intro.style.display = 'none';
+    var process = host.querySelector('#lv-process-steps'); if (process) process.remove();
+    return window.lvRenderPortalAccess(res.portal_access, host);
   }
+
   function lvEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function lvUrl(v){var u=String(v||'');return /^(https?:\/\/|\/|\.\/|[a-z0-9_-]+\.html)/i.test(u)&&!/^javascript:/i.test(u)?lvEsc(u):'datenschutz.html';}
   function fmtWa(num){var d=String(num||'').replace(/[^0-9]/g,'');if(!d)return '';return d.length>4?'+'+d.slice(0,2)+' '+d.slice(2,5)+' '+d.slice(5):'+'+d;}
@@ -418,8 +408,7 @@
     ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});document.body.appendChild(ov);
   }
   // ── Ablauf-Erklärung über dem Formular ────────────────────────────────
-  // Bewerber sollen VOR dem Absenden wissen, dass direkt danach ein Termin
-  // gewählt wird und das Gespräch online stattfindet.
+  // Bewerber sollen vor dem Absenden den direkten Weg ins Portal kennen.
   function injectProcessSteps(form){
     if(!form || document.getElementById('lv-process-steps')) return;
     var box=document.createElement('div');
@@ -427,9 +416,8 @@
     box.style.cssText='margin:0 0 18px;padding:16px 18px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;text-align:left;color:#0f172a;font-size:13.5px;line-height:1.55;';
     var steps=[
       ['1','Formular ausfüllen','dauert ca. 2 Minuten'],
-      ['2','Termin direkt auswählen','freie Zeiten erscheinen sofort auf dieser Seite'],
-      ['3','Interview führen','online über den Link aus Ihrer Calendly-Terminbestätigung, ca. 15 Minuten'],
-      ['4','Bei Zusage registrieren','Sie schließen Ihre Anmeldung direkt im Anschluss ab'],
+      ['2','Zugangsdaten erhalten','Ihr Konto wird direkt eingerichtet – keine weitere Registrierung nötig'],
+      ['3','Im Portal weitermachen','Profil vervollständigen und den bereitgestellten Vertrag prüfen'],
     ];
     var html='<div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:#2563eb;margin-bottom:10px;">SO LÄUFT ES AB</div>';
     steps.forEach(function(s){

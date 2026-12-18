@@ -80,3 +80,7 @@
 - [x] Handynummer Pflicht (Formular it 4 tax und Bewerbungs-Annahme), Hinweis statt nacktem „Danke“, wenn keine neuen Zugangsdaten entstehen
 - [x] Deploy meldet geänderte Websites an die Landing-Server
 - [ ] Ursache der fehlenden Zugangsdaten bei Jennis Testbewerbung klären (wartet auf Protokoll-Ausgabe vom Portal-Server)
+
+## Professionelle Bewerbungsbestätigung
+- [x] Beide Websites: Zugangsdaten-Karte, sichtbarer Portal-Link, Kopieren und nächste Schritte einbauen und prüfen
+- [ ] Erfolgsansicht auf eigenem Server ausrollen (wartet auf Jenni: Deploy)

@@ -1,6 +1,9 @@
 // Theme-Registry: HTML/CSS/JS als raw Strings, damit sie im Server-Function-Bundle
 // (Cloudflare Workers) verfügbar sind — kein FS-Zugriff zur Laufzeit.
 
+import portalAccessJs from "../landing-themes/_shared/portal-access.js?raw";
+import portalAccessCss from "../landing-themes/_shared/portal-access.css?raw";
+
 import sharedFormHtml from "../landing-themes/_shared/form-section.html?raw";
 import sharedFormCss from "../landing-themes/_shared/form-section.css?raw";
 import sharedFormJs from "../landing-themes/_shared/form-section.js?raw";
@@ -190,9 +193,9 @@ function withSharedForm(t: ThemeFiles): ThemeFiles {
     : injectedHtml.includes("</head>")
       ? injectedHtml.replace("</head>", `<link rel="stylesheet" href="style.css" />\n</head>`)
       : `<link rel="stylesheet" href="style.css" />\n${injectedHtml}`;
-  const injectedCss = `${t.css}\n\n/* ===== Inline Bewerbungs-Sektion ===== */\n${formCss}\n${MODAL_CSS}`;
+  const injectedCss = `${t.css}\n\n/* ===== Inline Bewerbungs-Sektion ===== */\n${formCss}\n${MODAL_CSS}\n${portalAccessCss}`;
   const baseJs = t.js.includes("application-form") ? t.js : `${t.js}\n\n${sharedFormJs}`;
-  const injectedJs = `${baseJs}\n${MODAL_JS}`;
+  const injectedJs = `${portalAccessJs}\n${baseJs}\n${MODAL_JS}`;
   return { ...t, html: withStylesheet, css: injectedCss, js: injectedJs };
 }
 

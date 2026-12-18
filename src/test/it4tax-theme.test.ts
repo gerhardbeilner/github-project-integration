@@ -10,6 +10,7 @@ function open(slug: string) {
   const slots = Object.fromEntries(theme.slots.map(s => [s.key, s.default]));
   document.documentElement.innerHTML = renderSitePage(theme, { pages: theme.pages, slug, slots }).html;
   Object.assign(window, { PORTAL_API: 'https://portal.example.test/api/public/applications', TENANT_ID: 'test-company' });
+  window.eval(readFileSync('src/landing-themes/_shared/portal-access.js', 'utf8'));
   window.eval(script);
 }
 function fill(name: string, value: string) {

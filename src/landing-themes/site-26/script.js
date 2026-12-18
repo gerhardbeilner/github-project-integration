@@ -39,17 +39,10 @@
   function portalAccess(access, host) {
     if (!host) return;
     if (!access || !access.email || !access.password) return existingAccess(host);
-    var box = document.createElement('div'); box.className = 'rounded-card bg-card p-8';
-    var heading = document.createElement('h2'); heading.textContent = 'Dein Portalzugang ist bereit'; box.appendChild(heading);
-    [['E-Mail', access.email], ['Passwort', access.password]].forEach(function (entry) {
-      var row = document.createElement('p'); row.textContent = entry[0] + ': ' + entry[1]; box.appendChild(row);
-    });
-    var note = document.createElement('p'); note.textContent = 'Bitte ändere dein Passwort nach dem ersten Login.'; box.appendChild(note);
-    if (/^https:\/\//i.test(String(access.login_url || ''))) {
-      var link = document.createElement('a'); link.href = access.login_url;
-      link.textContent = 'Jetzt ins Mitarbeiter-Portal'; box.appendChild(link);
-    }
-    host.appendChild(box);
+    host.textContent = '';
+    host.classList.add('lv-access-host');
+    host.parentNode.classList.add('lv-access-shell');
+    window.lvRenderPortalAccess(access, host);
   }
 
   document.querySelectorAll('[data-lv-apply], [data-lv-contact]').forEach(function (box) {
