@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hasMailSender } from "./mail-sender";
 
 async function assertAdmin(ctx: { supabase: any; userId: string }) {
   const { data, error } = await ctx.supabase
@@ -30,6 +31,8 @@ export type ReadinessCheck = {
   href?: string;
   /** Abschnitt im Firmen-Formular, der den Punkt behebt. */
   section?: "company" | "leader";
+  /** Reiter auf der Zielseite. */
+  search?: { section: string };
 };
 
 export type TenantReadiness = {
@@ -42,12 +45,6 @@ export type TenantReadiness = {
   status: "green" | "yellow" | "red";
   checks: ReadinessCheck[];
 };
-
-const CORE_MAIL_FIELDS: Array<[string, string]> = [
-  ["application_received_subject", "Bewerbung eingegangen"],
-  ["welcome_email_subject", "Portalzugang"],
-  ["reminder_app_registration_subject", "Onboarding-Erinnerung"],
-];
 
 function ok(check: Omit<ReadinessCheck, "severity">): ReadinessCheck {
   return { ...check, severity: "ok" };
@@ -64,7 +61,7 @@ export const getTenantReadiness = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const sb = await getSupabaseAdmin();
 
-    const [{ data: tenants }, { data: landings }, { data: schedules }, { data: templates }] =
+    const [{ data: tenants }, { data: landings }, { data: schedules }, { data: templates }, { data: senders }] =
       await Promise.all([
         sb.from("tenants").select("*").is("archived_at", null).order("name"),
         sb
@@ -74,7 +71,11 @@ export const getTenantReadiness = createServerFn({ method: "POST" })
           ).is("archived_at", null),
         sb.from("availability_schedules").select("id,tenant_id,landing_page_id,timezone,active,min_notice_hours"),
         sb.from("contract_templates").select("tenant_id,employment_type,is_active"),
+        sb.from("lead_mail_settings").select("tenant_id,sender_email"),
       ]);
+    const senderTenants = new Set(
+      ((senders ?? []) as any[]).filter((r) => hasMailSender(r)).map((r) => String(r.tenant_id)),
+    );
 
     const scheduleIds = (schedules ?? []).map((s: any) => s.id);
     let rulesBySchedule: Record<string, number> = {};
@@ -114,28 +115,19 @@ export const getTenantReadiness = createServerFn({ method: "POST" })
               href: "/admin/landing-generator",
             },
       );
-      checks.push(
-        t.logo_url && t.primary_color
-          ? ok({ key: "branding", group: "Auftritt", label: "Logo & Farbe gesetzt", detail: "Branding vollständig." })
-          : {
-              key: "branding",
-              group: "Auftritt",
-              label: "Logo & Farbe gesetzt",
-              detail: !t.logo_url ? "Kein Logo hinterlegt — Mails und Portal wirken unfertig." : "Keine Primärfarbe gesetzt.",
-              severity: "warn",
-            },
-      );
       // ---------- Mails ----------
-      const missingMails = CORE_MAIL_FIELDS.filter(([field]) => !t[field]).map(([, label]) => label);
+      const hasSender = senderTenants.has(t.id);
       checks.push(
-        missingMails.length === 0
-          ? ok({ key: "mail_templates", group: "Mails", label: "Alle Kernvorlagen befüllt", detail: `${CORE_MAIL_FIELDS.length} Vorlagen vorhanden.` })
+        hasSender
+          ? ok({ key: "mail_sender", group: "Mails", label: "E-Mail-Absender hinterlegt", detail: "Zugangsdaten und Erinnerungen gehen von der Adresse der Firma raus." })
           : {
-              key: "mail_templates",
+              key: "mail_sender",
               group: "Mails",
-              label: "Alle Kernvorlagen befüllt",
-              detail: `Fehlt: ${missingMails.join(", ")} — hier greift der Standardtext ohne eigenes Branding.`,
-              severity: "warn",
+              label: "E-Mail-Absender hinterlegt",
+              detail: "Ohne Absender-Adresse bekommen Bewerber keine Mail mit ihren Zugangsdaten.",
+              severity: "block",
+              href: "/admin/settings",
+              search: { section: "mail" },
             },
       );
 

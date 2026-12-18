@@ -83,11 +83,28 @@ export function signatureHtml(sig: MailSignature): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:8px;border-top:2px solid ${color};padding-top:14px"><tr>${logoCell}<td style="vertical-align:top;padding-top:14px;font-family:Arial,Helvetica,sans-serif">${rows.join("")}</td></tr></table>`;
 }
 
-export function renderMail(opts: { text: string; signature: MailSignature; kind: MailKind; subject?: string }) {
+export type MailButton = { label: string; url: string };
+
+export function renderMail(opts: {
+  text: string; signature: MailSignature; kind: MailKind; subject?: string;
+  /** Überschrift über dem Text (automatische Portal-Mails). */
+  headline?: string;
+  /** Deutlicher Knopf unter dem Text; nur mit gültiger http(s)-Adresse. */
+  button?: MailButton;
+}) {
   const color = safeColor(opts.signature.color);
   const sigTxt = signatureText(opts.signature);
   const footer = opts.kind === "lead" ? LEAD_FOOTER : "";
-  const text = [opts.text.trim(), sigTxt, footer ? `—\n${footer}` : ""].filter(Boolean).join("\n\n");
+  const headline = opts.headline?.trim() ?? "";
+  const buttonUrl = opts.button ? safeUrl(opts.button.url) : null;
+  const buttonLabel = opts.button?.label.trim() || "Öffnen";
+  const text = [headline, opts.text.trim(), buttonUrl ? `${buttonLabel}: ${buttonUrl}` : "", sigTxt, footer ? `—\n${footer}` : ""].filter(Boolean).join("\n\n");
+  const headlineHtml = headline
+    ? `<h1 style="margin:0 0 16px;font-family:Arial,Helvetica,sans-serif;font-size:22px;line-height:1.3;color:${color}">${escapeHtml(headline)}</h1>`
+    : "";
+  const buttonHtml = buttonUrl
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px"><tr><td style="border-radius:10px;background:${color}"><a href="${escapeHtml(buttonUrl)}" style="display:inline-block;padding:14px 26px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px">${escapeHtml(buttonLabel)}</a></td></tr></table>`
+    : "";
   const logo = safeUrl(opts.signature.logoUrl);
   const header = logo
     ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(opts.signature.company ?? "")}" height="36" style="display:block;height:36px;max-width:180px;object-fit:contain">`
@@ -99,7 +116,7 @@ export function renderMail(opts: { text: string; signature: MailSignature; kind:
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ec;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e8e2d9">
 ${header ? `<tr><td style="padding:22px 28px;border-bottom:1px solid #efe9e0">${header}</td></tr>` : ""}
-<tr><td style="padding:28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#2a241e">${bodyToHtml(opts.text, color)}${signatureHtml(opts.signature)}</td></tr>
+<tr><td style="padding:28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#2a241e">${headlineHtml}${bodyToHtml(opts.text, color)}${buttonHtml}${signatureHtml(opts.signature)}</td></tr>
 </table>
 ${footer ? `<p style="max-width:600px;margin:14px auto 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.5;color:#8a8076">${escapeHtml(footer)}</p>` : ""}
 </td></tr></table></body></html>`;

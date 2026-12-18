@@ -542,10 +542,10 @@ export const sendPortalMail = createServerFn({ method: "POST" })
         .ilike("email", data.to).in("lead_mail_status", ["unsubscribed", "bounced"]);
     }
     const { data: s } = await db.from("lead_mail_settings").select("sender_email, sender_name").eq("tenant_id", data.tenantId).maybeSingle();
-    if (!s?.sender_email) throw new Error("Für diese Firma ist keine Absender-Adresse hinterlegt (Admin → Lead-Mailing).");
+    if (!s?.sender_email) throw new Error("Für diese Firma ist keine Absender-Adresse hinterlegt (Einstellungen → E-Mail).");
     const { loadResendConfig, sendViaResend, loadSignature, storeAttachment } = await import("@/lib/lead-mailing.server");
     const { apiKey } = await loadResendConfig();
-    if (!apiKey) throw new Error("Resend-Schlüssel fehlt (Admin → Lead-Mailing).");
+    if (!apiKey) throw new Error("Resend-Schlüssel fehlt (Einstellungen → E-Mail).");
     const { checkMailAttachments } = await import("@/lib/lead-mailing");
     const files = data.attachments.map((a) => ({ ...a, bytes: Uint8Array.from(atob(a.data), (c) => c.charCodeAt(0)) }));
     const problem = checkMailAttachments(files.map((f) => ({ name: f.name, size: f.bytes.byteLength })));

@@ -74,7 +74,7 @@
 - [x] Go-Live-Checkliste: Landingpage öffnet den Generator, Firmendaten/Ansprechpartner öffnen das Firmen-Formular am passenden Abschnitt
 - [x] Generator: Firma per Auswahl, verständliche Speicher-Hinweise, KI-Gespräch/Terminbuchung/SEO/Theme-Inhalte ausgeblendet
 - [ ] Im angemeldeten Portal ansehen (wartet auf Deploy; Vorschau ohne Admin-Anmeldung nicht prüfbar)
-- [ ] Checkliste „Logo“ und „Kernvorlagen“: dafür gibt es noch kein Eingabefeld (wartet auf Jennis Entscheidung: Feld bauen oder Punkt entfernen)
+- [x] Checkliste: „Logo“ und „Kernvorlagen“ entfernt, dafür „E-Mail-Absender hinterlegt“
 
 ## Bewerbung auf der Landingpage
 - [x] Handynummer Pflicht (Formular it 4 tax und Bewerbungs-Annahme), Hinweis statt nacktem „Danke“, wenn keine neuen Zugangsdaten entstehen
@@ -94,3 +94,8 @@
 - [ ] Auf dem eigenen Server ausrollen und prüfen: Schlüssel eintragen, Absender je Firma setzen, Passwort-Mail und Erinnerung testen (wartet auf Jenni: Deploy, Resend-Domains bestätigt)
 - [ ] Twilio-Zugang hinterlegen und SMS-Zustellung prüfen (wartet auf Jennis Twilio-Konto)
 
+
+## Zugangsdaten-Mail über Resend
+- [x] Automatische Portal-Mails (Zugangsdaten, Freischaltung, Erinnerungen) gehen über Resend mit dem Absender der Firma und erscheinen im Postfach
+- [ ] Auf dem eigenen Server ausrollen und mit echter Bewerbung prüfen (wartet auf Jenni: Deploy, Absender je Firma, bestätigte Resend-Domain)
+- [ ] Landingpage für dieit-jobs.com im Portal anlegen und veröffentlichen (wartet auf Jenni; DNS läuft bereits über Cloudflare)

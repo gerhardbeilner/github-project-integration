@@ -146,7 +146,7 @@ export function TenantReadinessDialog({
                     Öffnen
                   </Button>
                 ) : c.href && c.severity !== "ok" ? (
-                  <Link to={c.href} onClick={() => onOpenChange(false)}>
+                  <Link to={c.href} {...(c.search ? { search: c.search } : {})} onClick={() => onOpenChange(false)}>
                     <Button variant="ghost" size="sm" className="text-xs shrink-0">Öffnen</Button>
                   </Link>
                 ) : null}

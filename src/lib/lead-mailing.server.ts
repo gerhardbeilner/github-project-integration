@@ -28,7 +28,7 @@ export async function loadResendConfig() {
   };
 }
 
-import { renderMail, type MailKind, type MailSignature } from "./mail-template";
+import { renderMail, type MailButton, type MailKind, type MailSignature } from "./mail-template";
 
 /** Signatur einer Firma: eigene Felder aus lead_mail_settings, sonst Firmendaten. */
 export async function loadSignature(tenantId: string | null | undefined, senderEmail?: string | null): Promise<MailSignature> {
@@ -62,9 +62,13 @@ export async function sendViaResend(opts: {
   apiKey: string; from: string; to: string; subject: string; text: string; replyTo: string;
   idempotencyKey?: string; kind?: MailKind; signature?: MailSignature;
   attachments?: { filename: string; content: string }[];
+  headline?: string; button?: MailButton;
 }): Promise<{ id: string }> {
   const kind = opts.kind ?? "lead";
-  const { html, text } = renderMail({ text: opts.text, signature: opts.signature ?? { email: opts.replyTo }, kind, subject: opts.subject });
+  const { html, text } = renderMail({
+    text: opts.text, signature: opts.signature ?? { email: opts.replyTo }, kind, subject: opts.subject,
+    ...(opts.headline ? { headline: opts.headline } : {}), ...(opts.button ? { button: opts.button } : {}),
+  });
   const res = await fetch(`${RESEND_API}/emails`, {
     method: "POST",
     headers: {
