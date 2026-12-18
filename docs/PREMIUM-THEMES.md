@@ -238,6 +238,6 @@ Die früheren Baukasten-Vorlagen (`site-1` … `site-25`, `theme-*`) wurden entf
 ## Aktuelle Firmenwebsites
 
 - `site-26`: it 4 tax GmbH (bestehende Website).
-- `site-27`: Die IT Jobs / IT-4-red. GmbH, übernommen aus `premium-digital-experience` (Startseite, Karriere, Bewerbung, Original-Impressum). Die Bewerbung öffnet das bestehende Portalformular; die separate Speicherung und PDF-Annahme der Quellwebsite werden nicht übernommen. Datenschutz verwendet die bestehende, firmenbezogene Portalseite.
+- `site-27`: Die IT Jobs / IT-4-red. GmbH, übernommen aus `premium-digital-experience` (Startseite, Karriere, Bewerbung, Original-Impressum). Die Bewerbungsseite hat ein eigenes Formular (`data-lv-apply`, Sie-Ansprache), das wie bei site-26 an den Portal-Endpunkt sendet und danach die gemeinsame Zugangsdaten-Karte zeigt.
 
 Die statische Übernahme erhält Inhalte und Gestaltung; auf kontinuierliche Bewegung und React-spezifische Drag-/Scroll-Effekte wird verzichtet. Firmenkontakt und Original-Impressum bleiben bearbeitbar.
