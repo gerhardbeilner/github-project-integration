@@ -169,21 +169,6 @@ export const getAdminTodos = createServerFn({ method: "GET" })
         });
       }
 
-      const myTemplates = templates.filter((tpl) => tpl.tenant_id === t.id);
-      const missingTypes = allowed.filter((a) => !myTemplates.some((tpl) => tpl.employment_type === a));
-      if (missingTypes.length > 0) {
-        items.push({
-          id: `tenant-tpl-${t.id}`,
-          scope: "tenant",
-          severity: "block",
-          title: `${t.name}: Vertragsvorlage fehlt`,
-          detail: `Keine Vorlage für: ${missingTypes.join(", ")}.`,
-          href: "/admin/contracts",
-          tenantId: t.id,
-          tenantName: t.name,
-        });
-      }
-
       // Abgleich mit Landing-Impressum (falls vorhanden)
       const landing = landings.find((l) => l.tenant_id === t.id && l.impressum_data);
       if (landing?.impressum_data && typeof landing.impressum_data === "object") {
@@ -236,10 +221,6 @@ export const getAdminTodos = createServerFn({ method: "GET" })
       }
 
       const c = contractByUser.get(p.user_id);
-      const matchingTpl = templates.find(
-        (tpl) => tpl.tenant_id === p.tenant_id && tpl.employment_type === (p.employment_type || "minijob"),
-      );
-
       const readiness = evaluateContractReadiness({
         signedAt: p.contract_signed_at ?? c?.signed_at ?? null,
         openedAt: p.contract_opened_at ?? c?.contract_opened_at ?? null,
@@ -250,7 +231,6 @@ export const getAdminTodos = createServerFn({ method: "GET" })
         companyCeoName: t?.company_ceo_name ?? null,
         generatedContent: c?.generated_content ?? null,
         contractUpdatedAt: c?.updated_at ?? null,
-        templateUpdatedAt: matchingTpl?.updated_at ?? null,
       });
 
       if (readiness.state === "blocked" && isNewCompanyForContractWarnings((t as { created_at?: string | null } | undefined)?.created_at)) {

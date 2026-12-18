@@ -22,7 +22,8 @@ import { Upload, FileText, CheckCircle2, XCircle, Clock, Plus, Image as ImageIco
 import { EmptyState } from "@/components/EmptyState";
 import { useServerFn } from "@tanstack/react-start";
 import { getContractSignatureUrls } from "@/lib/contract-pdf.functions";
-import { applyEmploymentStartDate, replacePlaceholders, generateFallbackContract, formatGermanDate } from "@/lib/contract-utils";
+import { applyEmploymentStartDate, replacePlaceholders, formatGermanDate } from "@/lib/contract-utils";
+import { loadStandardContractTemplate } from "@/lib/standard-contract";
 
 function extractSignatureStoragePath(value: string | null): string | null {
   if (!value) return null;
@@ -142,21 +143,11 @@ function DocumentsPage() {
       const tenantId = profile?.tenant_id ?? null;
       const empType = (contract.employment_type as string) || profile?.employment_type || "minijob";
 
-      const [tenantRes, templateRes] = await Promise.all([
+      const [tenantRes, standardTemplate] = await Promise.all([
         tenantId
           ? supabase.from("tenants").select("name, company_ceo_name, company_address, company_city").eq("id", tenantId).maybeSingle()
           : Promise.resolve({ data: null } as any),
-        tenantId
-          ? supabase
-              .from("contract_templates")
-              .select("content")
-              .eq("tenant_id", tenantId)
-              .eq("employment_type", empType as any)
-              .eq("is_active", true)
-              .order("version", { ascending: false })
-              .limit(1)
-              .maybeSingle()
-          : Promise.resolve({ data: null } as any),
+        loadStandardContractTemplate(supabase, empType),
       ]);
 
       const fullName = profile?.full_name || "";
@@ -174,9 +165,7 @@ function DocumentsPage() {
       };
 
       if (!body) {
-        body = templateRes?.data?.content
-          ? replacePlaceholders(templateRes.data.content, data)
-          : generateFallbackContract(data);
+        body = replacePlaceholders(standardTemplate, data);
       }
       body = applyEmploymentStartDate(body, data.startDate);
 

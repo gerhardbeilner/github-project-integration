@@ -3,7 +3,7 @@ import { z } from "zod";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeMailAddress } from "@/lib/lead-mailing";
-import { getStandardContractTemplate } from "@/lib/contract-templates";
+import { loadStandardContractTemplate } from "@/lib/standard-contract";
 import { formatGermanDate, resolveContractPlaceholders } from "@/lib/contract-utils";
 
 async function requireRole(ctx: { supabase: any; userId: string }) {
@@ -211,11 +211,11 @@ export const buildPostfachContractPdf = createServerFn({ method: "POST" })
     await requireRole(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
-    const [{ data: tenant }, { data: tpl }] = await Promise.all([
+    const [{ data: tenant }, standardTemplate] = await Promise.all([
       db.from("tenants").select("name, company_ceo_name, company_address, company_city").eq("id", data.tenantId).maybeSingle(),
-      db.from("contract_templates").select("content").eq("tenant_id", data.tenantId).eq("employment_type", data.employmentType).maybeSingle(),
+      loadStandardContractTemplate(db, data.employmentType),
     ]);
-    const rawTemplate = data.customText?.trim() || (tpl?.content as string | undefined) || getStandardContractTemplate(data.employmentType.toLowerCase());
+    const rawTemplate = data.customText?.trim() || standardTemplate;
     const [firstName, ...rest] = data.fullName.split(" ");
     const rendered = resolveContractPlaceholders(rawTemplate, {
       firstName: firstName ?? "",

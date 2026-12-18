@@ -21,3 +21,51 @@ export function standardContractTitle(employmentType: string): string {
     : employmentType;
   return `Arbeitsvertrag ${label} (Standard)`;
 }
+/** Platzhalter, die ein Standardvertrag verwenden darf, mit der Erklärung für den Editor. */
+export const CONTRACT_PLACEHOLDERS: { key: string; label: string }[] = [
+  { key: "company_name", label: "Firmenname" },
+  { key: "company_address", label: "Anschrift der Firma" },
+  { key: "company_city", label: "Ort der Firma" },
+  { key: "company_ceo_name", label: "Geschäftsführer" },
+  { key: "first_name", label: "Vorname" },
+  { key: "last_name", label: "Nachname" },
+  { key: "address", label: "Anschrift des Mitarbeiters" },
+  { key: "city", label: "Ort des Mitarbeiters" },
+  { key: "start_date", label: "Arbeitsbeginn" },
+  { key: "weekly_hours", label: "Wochenstunden" },
+  { key: "monthly_salary", label: "Monatsgehalt" },
+  { key: "employment_type", label: "Vertragsart" },
+  { key: "date", label: "Heutiges Datum" },
+];
+
+const REQUIRED_PLACEHOLDERS = ["company_name", "first_name", "last_name"];
+const KNOWN_PLACEHOLDERS = new Set(CONTRACT_PLACEHOLDERS.map((p) => p.key));
+
+/** Der im Portal gespeicherte Standardtext gilt; ohne gespeicherten Text der mitgelieferte Originaltext. */
+export function resolveStandardTemplate(stored: string | null | undefined, employmentType: string): string {
+  return stored && stored.trim() ? stored : getStandardContractTemplate(employmentType);
+}
+
+/**
+ * Prüft einen Standardvertrag vor dem Speichern. Ohne Firma und Namen wäre der Vertrag
+ * für jede Firma gleich, und ein vertippter Platzhalter stünde wörtlich im Vertrag.
+ */
+export function checkStandardContract(content: string): string[] {
+  const issues: string[] = [];
+  if (!content.trim()) return ["Der Vertragstext ist leer."];
+  const used = new Set<string>();
+  const unknown = new Set<string>();
+  for (const match of content.matchAll(/\{\{([^{}]*)\}\}/g)) {
+    const key = (match[1] ?? "").trim();
+    if (KNOWN_PLACEHOLDERS.has(key)) used.add(key);
+    else unknown.add(match[0]);
+  }
+  for (const key of REQUIRED_PLACEHOLDERS) {
+    if (!used.has(key)) issues.push(`Der Platzhalter {{${key}}} fehlt.`);
+  }
+  for (const raw of unknown) issues.push(`Unbekannter Platzhalter: ${raw}`);
+  if (/\{\{|\}\}/.test(content.replace(/\{\{[^{}]*\}\}/g, ""))) {
+    issues.push("Ein Platzhalter ist nicht vollständig geschrieben ({{ oder }} ohne Gegenstück).");
+  }
+  return issues;
+}

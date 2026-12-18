@@ -12,11 +12,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminFaqPage } from "@/components/admin/OnboardingFaqSettings";
 import { AiKeyCard } from "@/components/admin/AiKeyCard";
 import { MailAccessCard } from "@/components/admin/MailAccessCard";
+import { StandardContractsCard } from "@/components/admin/StandardContractsCard";
 
 export const Route = createFileRoute("/admin/settings")({
   validateSearch: (s: Record<string, unknown>): { section?: string } => ({ ...(typeof s['section'] === 'string' ? { section: s['section'] } : {}) }),
   head: () => ({ meta: [
-    { title: "Einstellungen – Admin-Portal" }, { name: "description", content: "Firmen, Onboarding-FAQ, Aufträge und Konto verwalten." },
+    { title: "Einstellungen – Admin-Portal" }, { name: "description", content: "Firmen, Standardverträge, Onboarding-FAQ, Aufträge und Konto verwalten." },
     { property: "og:title", content: "Einstellungen – Admin-Portal" }, { property: "og:description", content: "Alle wichtigen Einstellungen an einem Ort." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),
@@ -42,13 +43,14 @@ function AdminSettingsPage() {
   };
   return <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
     <div><h1 className="text-2xl font-heading font-semibold">Einstellungen</h1><p className="text-sm text-muted-foreground mt-1">Firmen, Wissen für den Start und dein Konto.</p></div>
-    <Tabs value={['firmen','faq','auftraege','mail','ki','konto'].includes(section ?? '') ? section : 'firmen'} onValueChange={(value) => navigate({ to: '.', search: { section: value } })}>
-      <TabsList className="flex flex-wrap h-auto gap-1"><TabsTrigger value="firmen">Firmen &amp; Domains</TabsTrigger><TabsTrigger value="faq">Onboarding-FAQ</TabsTrigger><TabsTrigger value="auftraege">Aufträge &amp; Bots</TabsTrigger><TabsTrigger value="mail">E-Mail</TabsTrigger><TabsTrigger value="ki">KI</TabsTrigger><TabsTrigger value="konto">Konto</TabsTrigger></TabsList>
+    <Tabs value={['firmen','vertraege','faq','auftraege','mail','ki','konto'].includes(section ?? '') ? section : 'firmen'} onValueChange={(value) => navigate({ to: '.', search: { section: value } })}>
+      <TabsList className="flex flex-wrap h-auto gap-1"><TabsTrigger value="firmen">Firmen &amp; Domains</TabsTrigger><TabsTrigger value="vertraege">Verträge</TabsTrigger><TabsTrigger value="faq">Onboarding-FAQ</TabsTrigger><TabsTrigger value="auftraege">Aufträge &amp; Bots</TabsTrigger><TabsTrigger value="mail">E-Mail</TabsTrigger><TabsTrigger value="ki">KI</TabsTrigger><TabsTrigger value="konto">Konto</TabsTrigger></TabsList>
       <TabsContent value="firmen" className="mt-5 grid sm:grid-cols-2 gap-4">
         <Tile to="/admin/tenants" title="Firmen & Domains" desc="Firmendaten, Logo, Absender und Startauftrag" icon={Building2} />
         <Tile to="/admin/landing-generator" title="Landingpages & Webseiten" desc="Individuelle Firmenwebseiten auswählen, bearbeiten und veröffentlichen" icon={Globe} />
         <Tile to="/admin/infrastructure" title="Infrastruktur" desc="Server und bestehende Websites verwalten" icon={Server} />
       </TabsContent>
+      <TabsContent value="vertraege" className="mt-5"><StandardContractsCard /></TabsContent>
       <TabsContent value="faq" className="mt-5"><AdminFaqPage /></TabsContent>
       <TabsContent value="auftraege" className="mt-5 grid sm:grid-cols-2 gap-4"><Tile to="/admin/tasks" title="Auftrags-Vorlagen" desc="Aufträge und Schritte pflegen" icon={FileText} /><Tile to="/admin/bots" title="Automatisierung / Bots" desc="Läufe und Admin-Übergaben verwalten" icon={Bot} /></TabsContent>
       <TabsContent value="mail" className="mt-5"><MailAccessCard /></TabsContent>

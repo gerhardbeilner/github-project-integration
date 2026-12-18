@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SignatureCanvas } from "@/components/SignatureCanvas";
 import { supabase } from "@/integrations/supabase/client";
-import { replacePlaceholders, generateFallbackContract, resolveContractPlaceholders } from "@/lib/contract-utils";
+import { replacePlaceholders, resolveContractPlaceholders } from "@/lib/contract-utils";
+import { loadStandardContractTemplate } from "@/lib/standard-contract";
 import { ArrowRight, ArrowLeft, FileText, PenTool, Loader2 } from "lucide-react";
 
 interface Props {
@@ -105,31 +106,9 @@ export default function StepContract({
         monthlySalary,
       };
 
-      // Try to load tenant-specific template
-      if (resolvedTenantId) {
-        const { data: template } = await supabase
-          .from("contract_templates")
-          .select("content, body_html")
-          .eq("tenant_id", resolvedTenantId)
-          .eq("employment_type", employmentType as any)
-          .eq("is_active", true)
-          .order("version", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (template) {
-          const tmpl = (template as any).content || (template as any).body_html;
-          if (tmpl) {
-            const firstPass = replacePlaceholders(tmpl, contractData);
-            setContractContent(resolveContractPlaceholders(firstPass, contractData));
-            setLoadingTemplate(false);
-            return;
-          }
-        }
-      }
-
-      // Fallback: generate default contract
-      setContractContent(generateFallbackContract(contractData));
+      // Ein Standardvertrag je Vertragsart für alle Firmen (Einstellungen → Verträge)
+      const tmpl = await loadStandardContractTemplate(supabase, employmentType);
+      setContractContent(resolveContractPlaceholders(replacePlaceholders(tmpl, contractData), contractData));
       setLoadingTemplate(false);
     };
 
