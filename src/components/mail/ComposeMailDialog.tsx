@@ -188,7 +188,7 @@ export function ComposeMailDialog({ open, onOpenChange, profileId, userId, appli
             <Textarea id="mail-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ihre Nachricht … (Signatur wird automatisch angehängt)" />
           </div>
           <AttachmentPicker value={files} onChange={setFiles} />
-          {!hasKey && <p className="text-xs text-destructive">Kein Resend-Schlüssel gespeichert – unter Lead-Mailing hinterlegen.</p>}
+          {!hasKey && <p className="text-xs text-destructive">Kein Resend-Schlüssel gespeichert – unter Einstellungen → E-Mail hinterlegen.</p>}
           {sender && !sender.sender_email && <p className="text-xs text-destructive">Für diese Firma ist noch kein Absender unter Lead-Mailing hinterlegt.</p>}
         </div>
         <DialogFooter>

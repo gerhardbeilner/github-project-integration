@@ -31,8 +31,9 @@ import { supabase } from "@/integrations/supabase/client";
 import type { EmployeeStatus } from "@/lib/status";
 import { hasFullAccess } from "@/lib/employee-utils";
 import { isLocalOrPreview } from "@/lib/domain-utils";
+import { flowStepTitle, flowTarget, isReachableDuringFlow, visibleNavItems } from "@/lib/employee-nav";
 
-const ALWAYS_ALLOWED_PATHS = ["/dashboard", "/complete-profile", "/verification", "/contract", "/onboarding", "/chat", "/personal-data", "/payroll-data", "/settings", "/documents", "/faq"];
+const ALWAYS_ALLOWED_PATHS = ["/dashboard", "/complete-profile", "/verification", "/contract", "/onboarding", "/chat", "/personal-data", "/payroll-data", "/settings", "/documents", "/faq", "/notifications"];
 
 // Mitbewerber-Navigation (1:1) – mit farbigen Icons
 type NavItem = {
@@ -215,18 +216,10 @@ export default function EmployeeLayout() {
   useEffect(() => {
     if (statusLoading || !user) return;
     if (checkedPath !== location.pathname) return; // erst frischen Stand abwarten
-    const target = !profileComplete
-      ? "/complete-profile"
-      : contractPending
-        ? "/contract"
-        : kycOpen
-          ? "/verification"
-          : !onboardingDone
-            ? "/onboarding"
-            : null;
+    const target = flowTarget({ profileComplete, contractPending, kycOpen, onboardingDone });
     if (!target) return;
-    const p = location.pathname;
-    if (p.startsWith(target) || p.startsWith("/chat") || p.startsWith("/faq")) return;
+    // Hilfe, Chat und „Passwort ändern“ bleiben auch im Pflicht-Ablauf erreichbar.
+    if (isReachableDuringFlow(location.pathname, target)) return;
     navigate(target);
   }, [location.pathname, statusLoading, user, checkedPath, profileComplete, contractPending, kycOpen, onboardingDone, navigate]);
 
@@ -243,8 +236,14 @@ export default function EmployeeLayout() {
 
   if (!user) return null;
 
-  const items = buildNavItems({ kycPending, kycRejected, contractPending, smsVisible });
   const isActive = hasFullAccess(employeeStatus);
+  const target = flowTarget({ profileComplete, contractPending, kycOpen, onboardingDone });
+  const allItems = buildNavItems({ kycPending, kycRejected, contractPending, smsVisible });
+  // Solange ein Pflicht-Schritt offen ist, führt das Menü dorthin; gezeigt wird nur, was sich öffnen lässt.
+  if (target && !isActive && !allItems.some((i) => i.url === target)) {
+    allItems.unshift({ title: flowStepTitle(target), url: target, icon: ClipboardList, requiresActive: false, dot: "blue" });
+  }
+  const items = visibleNavItems(allItems, { isActive, target });
   const groups: GlassNavGroup[] = [
     {
       items: items.map((i) => ({
@@ -252,7 +251,6 @@ export default function EmployeeLayout() {
         url: i.url,
         icon: i.icon,
         end: i.url === "/dashboard",
-        locked: i.requiresActive && !isActive,
         dot: !!i.dot,
         tour: `nav-${i.url.replace("/", "")}`,
       })),

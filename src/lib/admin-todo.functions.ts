@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { evaluateContractReadiness, isNewCompanyForContractWarnings, isProfileCompleteForContract, type ContractReadinessResult } from "./onboarding-checks";
 import { buildActiveTenantIds, dropTenantsWithOnlyArchivedLandings, filterActiveLandings, isProfileForActiveTenant } from "./admin-todo-filter";
+import { hasMailSender } from "./mail-sender";
 
 export interface AdminTodoItem {
   id: string;
@@ -58,7 +59,7 @@ export const getAdminTodos = createServerFn({ method: "GET" })
         .limit(500),
       db
         .from("lead_mail_settings")
-        .select("tenant_id, is_active, sender_email")
+        .select("tenant_id, sender_email")
         .limit(200),
     ]);
 
@@ -155,14 +156,14 @@ export const getAdminTodos = createServerFn({ method: "GET" })
       }
 
       const ms = mailByTenant.get(t.id);
-      if (!ms?.is_active || !ms?.sender_email?.trim()) {
+      if (!hasMailSender(ms)) {
         items.push({
           id: `tenant-sender-${t.id}`,
           scope: "tenant",
           severity: "warn",
-          title: `${t.name}: Kein eigener E-Mail-Absender aktiv`,
-          detail: "Schreibt bis dahin über den Sammel-Absender mit eigener Signatur.",
-          href: "/admin/lead-mailing",
+          title: `${t.name}: Kein eigener E-Mail-Absender hinterlegt`,
+          detail: "Ohne Absender kann diese Firma keine Mails und Erinnerungen versenden.",
+          href: "/admin/settings?section=mail",
           tenantId: t.id,
           tenantName: t.name,
         });

@@ -264,7 +264,7 @@ function PostfachPage() {
   };
 
   return (
-    <div className="p-4 md:p-8 space-y-5">
+    <div data-wide-page className="p-4 md:p-6 flex flex-col gap-4 md:min-h-[calc(100dvh-7.5rem)]">
       <div className="flex items-end justify-between flex-wrap gap-3">
         <div className="min-w-0">
           <h1 className="text-3xl font-heading font-semibold tracking-tight">Postfach</h1>
@@ -280,7 +280,7 @@ function PostfachPage() {
 
       {syncNotice && <p role={syncNotice.error ? "alert" : "status"} className={`text-sm break-words ${syncNotice.error ? "text-destructive" : "text-muted-foreground"}`}>{syncNotice.text}</p>}
 
-      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
+      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm flex-1 flex flex-col">
         <div className="flex flex-wrap gap-2 items-center p-3 border-b border-border bg-muted/20">
           <input type="checkbox" aria-label="Alle sichtbaren Unterhaltungen auswählen" checked={Boolean(threads?.length)&&checked.size===(threads?.length??0)} onChange={e=>setChecked(e.target.checked?new Set((threads??[]).map(t=>t.peer)):new Set())}/>
           <span className="text-xs text-muted-foreground">{checked.size?`${checked.size} ausgewählt`:'Auswahl'}</span>
@@ -289,12 +289,12 @@ function PostfachPage() {
           {filter==='trash'?<><Button size="sm" variant="ghost" disabled={actionMutation.isPending||(!checked.size&&!selected)} onClick={()=>applyAction('restore')}><Undo2 className="h-4 w-4 mr-1"/>Wiederherstellen</Button><Button size="sm" variant="ghost" disabled={actionMutation.isPending||(!checked.size&&!selected)} onClick={()=>applyAction('delete')}><Trash2 className="h-4 w-4 mr-1"/>Endgültig löschen</Button></>:<><Button size="sm" variant="ghost" disabled={actionMutation.isPending||(!checked.size&&!selected)} onClick={()=>applyAction('trash')}><Trash2 className="h-4 w-4 mr-1"/>Löschen</Button><select aria-label="Auswahl verschieben" value="" disabled={!checked.size&&!selected} onChange={e=>void moveChecked(e.target.value||null)} className="text-xs border rounded-md px-2 h-8 bg-background"><option value="" disabled>In Ordner verschieben…</option><option value="none">Kein eigener Ordner</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></>}
           <div className="relative w-full sm:w-64 ml-auto"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"/><Input aria-label="Postfach durchsuchen" className="pl-9" placeholder="Absender, Betreff, Inhalt…" value={q} onChange={e=>{setOffset(0);navigate({to:'.',search:{filter,...(activeFolderId?{folder:activeFolderId}:{}),...(e.target.value?{q:e.target.value}:{})},replace:true});}}/></div>
         </div>
-        <div className="grid md:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[190px_320px_minmax(0,1fr)]">
+        <div className="grid flex-1 md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[220px_380px_minmax(0,1fr)]">
           <MailboxFolders filter={filter} folder={activeFolderId} folders={folders} counts={folderCounts} unread={unreadTotal} onSelect={selectFolder}
             onCreate={()=>{const name=window.prompt('Name des neuen Ordners');if(name?.trim())void manageFolder(()=>createFolderFn({data:{name:name.trim()}}));}}
             onRename={f=>{const name=window.prompt('Ordner umbenennen',f.name);if(name?.trim())void manageFolder(()=>renameFolderFn({data:{id:f.id,name:name.trim()}}));}}
             onDelete={f=>{if(window.confirm(`Ordner „${f.name}“ entfernen? Nachrichten bleiben erhalten.`))void manageFolder(async()=>{await deleteFolderFn({data:{id:f.id}});if(activeFolderId===f.id)selectFolder('received',null);});}}/>
-          <div className={`${selected?'hidden md:block':''}`}><MailboxThreadList threads={threads??[]} selected={selected?.peer??null} checked={checked} onToggle={peer=>setChecked(prev=>{const n=new Set(prev);n.has(peer)?n.delete(peer):n.add(peer);return n;})} onOpen={open} loading={listLoading} error={listError} total={total} offset={offset} onPage={value=>{setOffset(value);setChecked(new Set());}}/></div>
+          <div className={`${selected?'hidden md:flex':'flex'} flex-col min-w-0 md:border-r border-border`}><MailboxThreadList threads={threads??[]} selected={selected?.peer??null} checked={checked} onToggle={peer=>setChecked(prev=>{const n=new Set(prev);n.has(peer)?n.delete(peer):n.add(peer);return n;})} onOpen={open} loading={listLoading} error={listError} total={total} offset={offset} onPage={value=>{setOffset(value);setChecked(new Set());}}/></div>
         <div className={`${selected ? "" : "hidden md:block"} min-w-0 bg-card p-4 md:p-5 space-y-4`}>
           {!selected && <p className="text-sm text-muted-foreground">Verlauf links auswählen oder eine neue Nachricht schreiben.</p>}
           {selected && (
@@ -341,7 +341,7 @@ function PostfachPage() {
               {messageError&&<p role="alert" className="text-sm text-destructive">{messageError}</p>}
               {messageLoading&&<p role="status" className="text-sm text-muted-foreground">Nachrichten laden…</p>}
               {hasOlder&&<Button variant="outline" size="sm" disabled={messageLoading} onClick={older}>Ältere Nachrichten laden</Button>}
-              <div className="space-y-3 max-h-[46vh] overflow-auto pr-1">
+              <div className="space-y-3 max-h-[62vh] overflow-auto pr-1">
                 {messages.map((m) => (
                   <div key={m.id} className={`rounded-xl border p-4 text-sm ${m.direction === "in" ? "border-border bg-background" : "border-primary/20 bg-primary/5"}`}>
                     <div className="text-xs opacity-70 mb-1">

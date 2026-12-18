@@ -34,7 +34,7 @@ export interface MassReminderPreview {
 const BLOCK_TEXT: Record<string, string> = {
   keine_adresse: "keine gültige E-Mail",
   abgemeldet_oder_unzustellbar: "abgemeldet oder unzustellbar",
-  kein_absender: "Firma ohne aktiven Mail-Absender",
+  kein_absender: "Firma ohne Mail-Absender (Einstellungen → E-Mail)",
   keine_nummer: "keine gültige Handynummer",
   sms_aus: "SMS für Firma ausgeschaltet",
   sms_abgemeldet: "SMS abbestellt (STOP)",

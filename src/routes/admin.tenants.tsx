@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/admin/tenants")({
   head: () => ({ meta: [
@@ -35,7 +35,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/EmptyState";
 import { useToast } from "@/hooks/use-toast";
-import { Globe, Plus, Pencil, User, Mail, Loader2, AlertTriangle, CheckCircle2, PenTool, ArrowRightLeft, Archive, ArchiveRestore } from "lucide-react";
+import { Globe, Plus, Pencil, User, Mail, Loader2, CheckCircle2, PenTool, ArrowRightLeft, Archive, ArchiveRestore } from "lucide-react";
 import { TableSkeleton, PageHeaderSkeleton } from "@/components/SkeletonLoaders";
 import { SignatureGenerator } from "@/components/SignatureGenerator";
 import { TenantReadinessBadge, TenantReadinessDialog, useTenantReadiness } from "@/components/admin/TenantReadinessPanel";
@@ -57,8 +57,6 @@ function TenantForm({ tenant, onSaved, focusSection }: { tenant?: Tenant; onSave
   const [primaryColor, setPrimaryColor] = useState(tenant?.primary_color ?? "#000000");
   const [heroTitle, setHeroTitle] = useState(tenant?.hero_title ?? "Werde Teil unseres Teams");
   const [heroSubtitle, setHeroSubtitle] = useState(tenant?.hero_subtitle ?? "");
-  const [senderEmail, setSenderEmail] = useState(tenant?.sender_email ?? "");
-  const [senderName, setSenderName] = useState(tenant?.sender_name ?? "");
   const [leaderName, setLeaderName] = useState(tenant?.team_leader_name ?? "Teamleiter");
   const [leaderTitle, setLeaderTitle] = useState(tenant?.team_leader_title ?? "Dein Ansprechpartner");
   const [leaderOnline, setLeaderOnline] = useState(tenant?.team_leader_online ?? true);
@@ -103,13 +101,6 @@ function TenantForm({ tenant, onSaved, focusSection }: { tenant?: Tenant; onSave
     const allowedDomains = [tenantDomain, primaryDom].filter(Boolean);
     const matchesAllowed = (emailDomain: string) =>
       allowedDomains.some((d) => emailDomain === d || emailDomain.endsWith("." + d));
-    if (senderEmail.trim()) {
-      const emailDomain = senderEmail.trim().split("@")[1]?.toLowerCase();
-      if (emailDomain && !matchesAllowed(emailDomain)) {
-        toast({ title: "Fehler", description: `Absender-E-Mail muss zur Domain der Firma passen (${allowedDomains.join(", ")}). Beispiel: info@${tenantDomain}.`, variant: "destructive" });
-        return;
-      }
-    }
     if (companyEmail.trim()) {
       const emailDomain = companyEmail.trim().split("@")[1]?.toLowerCase();
       if (emailDomain && !matchesAllowed(emailDomain)) {
@@ -224,32 +215,8 @@ function TenantForm({ tenant, onSaved, focusSection }: { tenant?: Tenant; onSave
               <Input value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value)} className="flex-1" />
             </div>
           </div>
-          <div>
-            <Label className="text-xs">Absendername</Label>
-            <Input value={senderName} onChange={(e) => setSenderName(e.target.value)} placeholder="Dein Firmen-Team" className="mt-1" />
-          </div>
         </div>
-        <div>
-          <Label className="text-xs">Absender-E-Mail</Label>
-          <Input value={senderEmail} onChange={(e) => setSenderEmail(e.target.value)} placeholder="info@beispiel-firma.de" className="mt-1" />
-          {(() => {
-            const ed = senderEmail.trim().split("@")[1]?.toLowerCase();
-            if (!ed) return null;
-            const td = domain.trim().toLowerCase();
-            const pd = ((tenant as any)?.primary_domain ?? "").toLowerCase().trim();
-            const allowed = [td, pd].filter(Boolean);
-            const ok = allowed.some((d) => ed === d || ed.endsWith("." + d));
-            if (ok) return null;
-            return (
-              <div className="mt-2 flex items-start gap-2 p-2 rounded-md bg-destructive/10 border border-destructive/30">
-                <AlertTriangle className="h-3.5 w-3.5 text-destructive shrink-0 mt-0.5" />
-                <p className="text-[10px] text-foreground">
-                  Sender-Domain <code className="font-mono">{ed}</code> passt nicht zur Domain der Firma ({allowed.join(", ")}). Mails landen wahrscheinlich im Spam und Tenant-Isolation ist gefährdet.
-                </p>
-              </div>
-            );
-          })()}
-        </div>
+        <p className="text-xs text-muted-foreground">Den E-Mail-Absender dieser Firma legst du unter <Link to="/admin/settings" search={{ section: "mail" }} className="text-primary underline">Einstellungen → E-Mail</Link> fest.</p>
 
       </div>
 

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { evaluateBulkCandidates, renderBulkTemplate, type BulkCandidateInput } from "./bulk-mail";
 import { normalizeMailAddress } from "./lead-mailing";
+import { hasMailSender } from "./mail-sender";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data: ok } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
@@ -54,7 +55,7 @@ export const previewBulkCampaign = createServerFn({ method: "POST" })
 
     const [tenantsRes, sendersRes, msgsRes, folderRes] = await Promise.all([
       db.from("tenants").select("id, name, archived_at"),
-      db.from("lead_mail_settings").select("tenant_id, sender_email, is_active"),
+      db.from("lead_mail_settings").select("tenant_id, sender_email"),
       db.from("lead_messages").select("peer_email, direction, created_at, bounced_at, status").order("created_at", { ascending: false }).limit(5000),
       data.folderId
         ? db.from("mail_folder_assignments").select("peer_email").eq("folder_id", data.folderId).limit(2000)
@@ -67,7 +68,7 @@ export const previewBulkCampaign = createServerFn({ method: "POST" })
     }
     const activeSendersByTenant: Record<string, string> = {};
     for (const s of (sendersRes.data ?? []) as any[]) {
-      if (s.tenant_id && s.is_active && s.sender_email?.trim() && activeTenants.has(s.tenant_id)) {
+      if (s.tenant_id && hasMailSender(s) && activeTenants.has(s.tenant_id)) {
         activeSendersByTenant[s.tenant_id] = s.sender_email.trim();
       }
     }
@@ -259,9 +260,9 @@ export const processBulkBatch = createServerFn({ method: "POST" })
     for (const r of batch) {
       const sender = r.tenant_id ? senderByTenant.get(r.tenant_id) : null;
       const tenant = r.tenant_id ? tenantById.get(r.tenant_id) : null;
-      if (!sender?.is_active || !sender?.sender_email?.trim()) {
+      if (!hasMailSender(sender)) {
         failedNow++;
-        await db.from("bulk_campaign_recipients").update({ status: "failed", reason: "Kein aktiver Absender für Firma" }).eq("id", r.id);
+        await db.from("bulk_campaign_recipients").update({ status: "failed", reason: "Kein Absender für Firma hinterlegt" }).eq("id", r.id);
         continue;
       }
 

@@ -84,3 +84,13 @@
 ## Professionelle Bewerbungsbestätigung
 - [x] Beide Websites: Zugangsdaten-Karte, sichtbarer Portal-Link, Kopieren und nächste Schritte einbauen und prüfen
 - [ ] Erfolgsansicht auf eigenem Server ausrollen (wartet auf Jenni: Deploy)
+
+## E-Mail-Zugang, Postfach und Bewerber-Menü
+- [x] Einstellungen → E-Mail: Resend-Schlüssel, Signing Secret und Absender je Firma
+- [x] Erinnerungen/Sammelmails erkennen den Firmen-Absender (Feld hieß in der Datenbank anders als erwartet)
+- [x] Passwort-Mail nutzt Portal-Schlüssel und Absender der Firma
+- [x] Postfach nutzt die ganze Breite und Höhe
+- [x] Bewerber-Menü zeigt nur Erreichbares; „Passwort ändern“ bleibt im Pflicht-Ablauf offen
+- [ ] Auf dem eigenen Server ausrollen und prüfen: Schlüssel eintragen, Absender je Firma setzen, Passwort-Mail und Erinnerung testen (wartet auf Jenni: Deploy, Resend-Domains bestätigt)
+- [ ] Twilio-Zugang hinterlegen und SMS-Zustellung prüfen (wartet auf Jennis Twilio-Konto)
+

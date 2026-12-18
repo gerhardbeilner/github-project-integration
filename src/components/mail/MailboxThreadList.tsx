@@ -6,8 +6,8 @@ export function MailboxThreadList({threads,selected,checked,onToggle,onOpen,load
   threads:MailboxThread[]; selected:string|null; checked:Set<string>; onToggle:(peer:string)=>void; onOpen:(t:MailboxThread)=>void;
   loading:boolean; error:string|null; total:number; offset:number; onPage:(offset:number)=>void;
 }) {
-  return <section aria-label="Nachrichtenliste" className="min-w-0 xl:border-r border-border flex flex-col">
-    <div className="overflow-auto max-h-[70vh] divide-y divide-border flex-1">
+  return <section aria-label="Nachrichtenliste" className="min-w-0 flex flex-col flex-1">
+    <div className="overflow-auto max-h-[calc(100dvh-16rem)] divide-y divide-border flex-1">
       {error&&<p role="alert" className="p-5 text-sm text-destructive">{error}</p>}
       {loading&&<p role="status" className="p-5 text-sm flex gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin"/>Nachrichten laden…</p>}
       {!loading&&!error&&threads.length===0&&<div className="p-10 text-center text-muted-foreground"><Inbox className="mx-auto mb-3 h-8 w-8 opacity-40"/><p className="text-sm">Keine Nachrichten in diesem Ordner.</p></div>}

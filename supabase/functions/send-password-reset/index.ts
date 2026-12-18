@@ -1,7 +1,8 @@
 // Deno Edge Function: send-password-reset
 //
-// Sendet Passwort-Reset-Mails ausschließlich über Resend mit fester Absender-Domain.
-// Benötigte Function-Secrets: RESEND_API_KEY, PASSWORD_RESET_FROM ("Name <adresse@domain>").
+// Sendet Passwort-Reset-Mails ausschließlich über Resend, mit dem Absender der jeweiligen Firma.
+// Schlüssel und Absender kommen aus dem Portal (system_settings.resend_api_key, lead_mail_settings);
+// die Function-Secrets RESEND_API_KEY und PASSWORD_RESET_FROM ("Name <adresse@domain>") sind nur Rückfall.
 // Der Reset-Link wird per `supabase.auth.admin.generateLink({ type: "recovery" })`
 // erzeugt und in das Tenant-Template eingebettet. Keine User-Enumeration:
 // Antwort ist immer { ok: true }, egal ob die Mail existiert.
@@ -196,10 +197,27 @@ serve(async (req) => {
     } catch {}
 
     // Versand ausschließlich über Resend mit fester Absender-Domain.
-    const resendKey = Deno.env.get("RESEND_API_KEY");
-    const fromHeader = Deno.env.get("PASSWORD_RESET_FROM");
+    // Schlüssel: zuerst der im Portal hinterlegte (Einstellungen → E-Mail), sonst das Function-Secret.
+    // Absender: die eigene Adresse der Firma, sonst der feste Sammel-Absender.
+    let resendKey = Deno.env.get("RESEND_API_KEY") ?? null;
+    let fromHeader = Deno.env.get("PASSWORD_RESET_FROM") ?? null;
+    try {
+      const [{ data: sys }, { data: own }] = await Promise.all([
+        admin.from("system_settings").select("resend_api_key").eq("id", 1).maybeSingle(),
+        admin.from("lead_mail_settings").select("sender_email, sender_name").eq("tenant_id", tenant.id).maybeSingle(),
+      ]);
+      const portalKey = String(sys?.resend_api_key ?? "").trim();
+      if (portalKey) resendKey = portalKey;
+      const ownEmail = String(own?.sender_email ?? "").trim();
+      if (ownEmail) {
+        const ownName = String(own?.sender_name ?? tenant.name ?? "").replace(/["<>]/g, "").trim();
+        fromHeader = ownName ? `"${ownName}" <${ownEmail}>` : ownEmail;
+      }
+    } catch (e) {
+      console.warn("send-password-reset: Portal-Mail-Einstellungen nicht lesbar (weiter mit Function-Secrets):", e);
+    }
     if (!resendKey || !fromHeader) {
-      await logEmail(admin, tenant, email, "(Passwort-Reset)", null, "failed", "RESEND_API_KEY oder PASSWORD_RESET_FROM fehlt");
+      await logEmail(admin, tenant, email, "(Passwort-Reset)", null, "failed", "Resend-Schlüssel oder Absender der Firma fehlt (Einstellungen → E-Mail)");
       return new Response(JSON.stringify({ ok: true, warn: "resend_missing" }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 

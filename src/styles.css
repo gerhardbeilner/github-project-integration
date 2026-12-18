@@ -248,6 +248,8 @@
 
 @media (min-width: 1920px) {
   .portal-content { max-width: 1680px; margin-inline: auto; }
+  /* Arbeitsflächen wie das Postfach nutzen die ganze Breite. */
+  .portal-content:has(> [data-wide-page]) { max-width: none; }
 }
 @media (max-width: 639px) {
   .portal-content > :where(.p-6, .p-8) { padding: 1rem; }
