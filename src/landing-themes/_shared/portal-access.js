@@ -48,9 +48,8 @@
     var feedback = el('p', 'lv-access-feedback'); feedback.setAttribute('role', 'status');
     credentials.appendChild(feedback); card.appendChild(credentials);
     if (url) {
-      var loginUrl = new URL(url); loginUrl.searchParams.set('email', String(access.email));
       var cta = el('a', 'lv-access-cta', 'Jetzt einloggen & Bewerbung vervollständigen →');
-      cta.href = loginUrl.href; card.appendChild(cta);
+      cta.href = url; card.appendChild(cta);
     }
     card.appendChild(el('p', 'lv-access-note', 'Speichere deine Zugangsdaten sicher und ändere dein Passwort nach dem ersten Login.'));
     card.appendChild(el('h3', 'lv-access-subtitle', 'So geht es jetzt weiter'));

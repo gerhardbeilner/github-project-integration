@@ -20,7 +20,8 @@ it('kopiert das temporäre Passwort ohne Zugangsdaten in die Login-URL zu schrei
   await vi.waitFor(() => expect(copy).toHaveBeenCalledWith('<temporary>'));
   expect(host.querySelector('[role="status"]')?.textContent).toBe('Temporäres Passwort kopiert.');
   const cta = host.querySelector('.lv-access-cta') as HTMLAnchorElement;
-  expect(new URL(cta.href).searchParams.get('email')).toBe('test@example.test');
+  expect(cta.href).toBe('https://portal.example.test/login');
+  expect(new URL(cta.href).search).toBe('');
   expect(cta.href).not.toContain('temporary');
 });
 it('zeigt bei gesperrter Zwischenablage eine manuelle Alternative', async () => {
