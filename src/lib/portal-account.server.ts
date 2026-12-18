@@ -3,6 +3,7 @@
  * Bewerber werden nie manuell angenommen; die Freischaltung als Mitarbeiter bleibt beim Admin.
  */
 import { generatePassword } from "./employee-password";
+import { INITIAL_ONBOARDING_STATUS } from "./landing-application";
 
 export interface PortalAccess { email: string; password: string; login_url: string }
 
@@ -41,7 +42,7 @@ export async function createPortalAccountForApplication(supabaseAdmin: any, inpu
     tenant_id: input.tenantId,
     application_id: input.applicationId,
     status: "registriert",
-    onboarding_status: "nicht_begonnen",
+    onboarding_status: INITIAL_ONBOARDING_STATUS,
   };
   const { error: upErr } = await supabaseAdmin.from("profiles").upsert(profile, { onConflict: "user_id" });
   if (upErr) {

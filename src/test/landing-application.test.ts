@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { buildDirectLoginUrl, hasUsablePhone, normalizeApplicationPayload, publicPortalAccess, readDirectLoginToken } from "@/lib/landing-application";
+import { Constants } from "@/integrations/supabase/types";
+import { INITIAL_ONBOARDING_STATUS, shouldCreatePortalAccount, buildDirectLoginUrl, hasUsablePhone, normalizeApplicationPayload, publicPortalAccess, readDirectLoginToken } from "@/lib/landing-application";
 
 describe("Landing-Schnittstelle: vier Felder", () => {
   it("nimmt tenant_id, name, email, phone an", () => {
@@ -47,4 +48,23 @@ it("verlangt für Bewerbungen eine Handynummer", () => {
   expect(hasUsablePhone("")).toBe(false);
   expect(hasUsablePhone(null)).toBe(false);
   expect(hasUsablePhone("12345")).toBe(false);
+});
+
+describe("Portal-Konto nach der Bewerbung", () => {
+  it("startet mit einem Status, den die Datenbank kennt", () => {
+    expect(Constants.public.Enums.onboarding_status).toContain(INITIAL_ONBOARDING_STATUS);
+  });
+  it("legt bei einer neuen Bewerbung ein Konto an", () => {
+    expect(shouldCreatePortalAccount({ isNew: true, existingUserId: null, isTest: false, hasTenant: true })).toBe(true);
+  });
+  it("holt das Konto nach, wenn eine frühere Bewerbung keines bekommen hat", () => {
+    expect(shouldCreatePortalAccount({ isNew: false, existingUserId: null, isTest: false, hasTenant: true })).toBe(true);
+  });
+  it("legt kein zweites Konto an, wenn die Bewerbung schon eines hat", () => {
+    expect(shouldCreatePortalAccount({ isNew: false, existingUserId: "u1", isTest: false, hasTenant: true })).toBe(false);
+  });
+  it("legt für Testbewerbungen und ohne Firma kein Konto an", () => {
+    expect(shouldCreatePortalAccount({ isNew: true, existingUserId: null, isTest: true, hasTenant: true })).toBe(false);
+    expect(shouldCreatePortalAccount({ isNew: true, existingUserId: null, isTest: false, hasTenant: false })).toBe(false);
+  });
 });

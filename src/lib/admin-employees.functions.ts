@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { INITIAL_ONBOARDING_STATUS } from "@/lib/landing-application";
 
 const CreateSchema = z.object({
   email: z.string().email(),
@@ -61,7 +62,7 @@ export const createEmployeeAccount = createServerFn({ method: "POST" })
       phone: data.phone || null,
       tenant_id: tenantId,
       status: "registriert",
-      onboarding_status: "nicht_begonnen",
+      onboarding_status: INITIAL_ONBOARDING_STATUS,
     };
     if (data.employment_type) profileRow.employment_type = data.employment_type;
 

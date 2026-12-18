@@ -46,3 +46,15 @@ export function publicPortalAccess(
 export function hasUsablePhone(phone: string | null | undefined): boolean {
   return (phone ?? "").replace(/\D/g, "").length >= 7;
 }
+
+/** Startwert für neue Portal-Konten; muss ein gültiger Wert des Datenbank-Typs onboarding_status sein. */
+export const INITIAL_ONBOARDING_STATUS: import("@/integrations/supabase/types").Database["public"]["Enums"]["onboarding_status"] = "nicht_gestartet";
+
+/**
+ * Ein Konto wird bei einer neuen Bewerbung angelegt – und nachgeholt, wenn eine frühere
+ * Bewerbung derselben Adresse ohne Konto geblieben ist. Testbewerbungen bekommen nie eines.
+ */
+export function shouldCreatePortalAccount(input: { isNew: boolean; existingUserId: string | null | undefined; isTest: boolean; hasTenant: boolean }): boolean {
+  if (input.isTest || !input.hasTenant) return false;
+  return input.isNew || !input.existingUserId;
+}

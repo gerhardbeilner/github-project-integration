@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { hasUsablePhone, normalizeApplicationPayload, publicPortalAccess } from "@/lib/landing-application";
+import { hasUsablePhone, normalizeApplicationPayload, publicPortalAccess, shouldCreatePortalAccount } from "@/lib/landing-application";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -266,18 +266,22 @@ export const Route = createFileRoute("/api/public/applications")({
         // Verhindert Doppel-/Dreifach-Einträge, wenn ein Bewerber das Formular
         // mehrfach abschickt (Marc Jung, Shirin Alaqrabawi, …).
         let appId: string | null = null;
+        let existingUserId: string | null = null;
         if (resolvedTenantId && !d.is_test) {
           const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60_000).toISOString();
           const { data: existing } = await supabaseAdmin
             .from("applications")
-            .select("id")
+            .select("id, user_id")
             .eq("tenant_id", resolvedTenantId)
             .ilike("email", d.email)
             .gte("created_at", sixtyDaysAgo)
             .order("created_at", { ascending: false })
             .limit(1)
             .maybeSingle();
-          if ((existing as any)?.id) appId = (existing as any).id as string;
+          if ((existing as any)?.id) {
+            appId = (existing as any).id as string;
+            existingUserId = ((existing as any).user_id as string | null) ?? null;
+          }
         }
 
         const wasNewlyCreated = !appId;
@@ -766,11 +770,14 @@ export const Route = createFileRoute("/api/public/applications")({
 
         // Mail-Modus: Konto sofort anlegen, Zugangsdaten auf der Danke-Seite + per Mail/SMS.
         let portal_access: { email: string; password: string; login_url: string } | null = null;
-        const isMailMode = true;
-        if (isMailMode && !(wasNewlyCreated && resolvedTenantId && !d.is_test && appId)) {
-          console.warn("[applications] portal_account_not_attempted", { requestId, wasNewlyCreated, tenant: !!resolvedTenantId, is_test: !!d.is_test, appId: !!appId });
+        // Blieb eine frühere Bewerbung ohne Konto (z. B. nach einem Fehler), wird es jetzt nachgeholt.
+        const wantsAccount = !!appId && shouldCreatePortalAccount({
+          isNew: wasNewlyCreated, existingUserId, isTest: !!d.is_test, hasTenant: !!resolvedTenantId,
+        });
+        if (!wantsAccount) {
+          console.warn("[applications] portal_account_not_attempted", { requestId, wasNewlyCreated, has_account: !!existingUserId, tenant: !!resolvedTenantId, is_test: !!d.is_test, appId: !!appId });
         }
-        if (isMailMode && wasNewlyCreated && resolvedTenantId && !d.is_test && appId) {
+        if (wantsAccount && resolvedTenantId && appId) {
           try {
             const { tenant: accTenant } = await loadMailTenant();
             const portalBase = portalBaseFromDomain((landingPage as any)?.domain) || portalBaseFromTenant(accTenant) || d.portal_url?.replace(/\/+$/, "") || null;
@@ -900,7 +907,7 @@ export const Route = createFileRoute("/api/public/applications")({
 
 
         // Sofortnachrichten (rund um die Uhr): Zugangsdaten bzw. Eingangsbestätigung per Mail/SMS.
-        if (wasNewlyCreated && resolvedTenantId && !d.is_test) {
+        if ((wasNewlyCreated || portal_access) && resolvedTenantId && !d.is_test) {
           const { tenant: msgTenant } = await loadMailTenant().catch(() => ({ tenant: null as any }));
           const company = String(msgTenant?.name ?? "Ihr Team");
           const { sendCompanySms } = await import("@/lib/sms.server");
