@@ -32,7 +32,7 @@
     if (access && access.email && access.password && typeof window.lvRenderPortalAccess === 'function') {
       thanks.classList.add('lv-access-host');
       thanks.parentNode.classList.add('lv-access-shell');
-      window.lvRenderPortalAccess(access, thanks);
+      window.lvRenderPortalAccess(access, thanks, { salutation: 'formal' });
     } else existingAccess();
     try { thanks.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
   }
