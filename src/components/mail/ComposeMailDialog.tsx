@@ -189,7 +189,7 @@ export function ComposeMailDialog({ open, onOpenChange, profileId, userId, appli
           </div>
           <AttachmentPicker value={files} onChange={setFiles} />
           {!hasKey && <p className="text-xs text-destructive">Kein Resend-Schlüssel gespeichert – unter Einstellungen → E-Mail hinterlegen.</p>}
-          {sender && !sender.sender_email && <p className="text-xs text-destructive">Für diese Firma ist noch kein Absender unter Lead-Mailing hinterlegt.</p>}
+          {sender && !sender.sender_email && <p className="text-xs text-destructive">Für diese Firma ist noch kein Absender unter Einstellungen → E-Mail hinterlegt.</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Abbrechen</Button>
